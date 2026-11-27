@@ -1,0 +1,108 @@
+<?php
+
+namespace App\Livewire\Sales;
+
+use App\Models\Sale;
+use App\Services\SalesService;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+class SalesList extends Component
+{
+    use WithPagination;
+
+    public string $search = '';
+    public string $status = 'all';
+    public string $fromDate = '';
+    public string $toDate = '';
+
+    public ?int $selectedSaleId = null;
+    public ?Sale $selectedSale = null;
+    public bool $showDetailsModal = false;
+
+    public bool $showVoidModal = false;
+    public int $voidSaleId = 0;
+    public string $voidReason = '';
+
+    public function mount(): void
+    {
+        $this->fromDate = now()->subDays(7)->toDateString();
+        $this->toDate = now()->toDateString();
+    }
+
+    public function viewSale(int $saleId): void
+    {
+        $this->selectedSaleId = $saleId;
+        $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy'])->find($saleId);
+        $this->showDetailsModal = true;
+    }
+
+    public function closeDetailsModal(): void
+    {
+        $this->showDetailsModal = false;
+        $this->selectedSale = null;
+    }
+
+    public function openVoidModal(int $saleId): void
+    {
+        $this->voidSaleId = $saleId;
+        $this->voidReason = '';
+        $this->showVoidModal = true;
+    }
+
+    public function closeVoidModal(): void
+    {
+        $this->showVoidModal = false;
+        $this->voidSaleId = 0;
+        $this->voidReason = '';
+    }
+
+    public function confirmVoid(SalesService $salesService): void
+    {
+        $this->validate([
+            'voidReason' => 'required|min:4|string|max:500',
+        ]);
+
+        if (!Auth::user()->can('void sales') && !Auth::user()->hasAnyRole(['admin', 'manager'])) {
+            abort(403, 'Unauthorized to void sales.');
+        }
+
+        try {
+            $salesService->void($this->voidSaleId, Auth::id(), $this->voidReason);
+            session()->flash('success', 'Sale successfully voided. Stock has been restored.');
+            $this->closeVoidModal();
+            if ($this->selectedSale && $this->selectedSale->id === $this->voidSaleId) {
+                $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy'])->find($this->voidSaleId);
+            }
+        } catch (\Exception $e) {
+            $this->addError('voidReason', $e->getMessage());
+        }
+    }
+
+    public function render()
+    {
+        $query = Sale::with(['items', 'payments', 'creator'])
+            ->latest('sold_at');
+
+        if ($this->search) {
+            $query->where('invoice_no', 'like', '%' . trim($this->search) . '%');
+        }
+
+        if ($this->status !== 'all') {
+            $query->where('status', $this->status);
+        }
+
+        if ($this->fromDate) {
+            $query->whereDate('sold_at', '>=', $this->fromDate);
+        }
+
+        if ($this->toDate) {
+            $query->whereDate('sold_at', '<=', $this->toDate);
+        }
+
+        $sales = $query->paginate(15);
+
+        return view('livewire.sales.sales-list', compact('sales'))->layout('layouts.app');
+    }
+}

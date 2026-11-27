@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+html {
+    font-size: 17.5px;
+}
+
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}

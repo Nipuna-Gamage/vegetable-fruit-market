@@ -1,0 +1,19 @@
+FIRST DELIVERY - SOURCE FOUNDATION
+
+This is a Laravel application source foundation, not a fully completed production system.
+The ZIP contains database schema, Eloquent models, stock/sales services, a starter Livewire POS,
+and starter dashboard views.
+
+Generate a clean Laravel 12 skeleton first (Laravel installer), then merge these files into it.
+The Laravel skeleton supplies artisan, bootstrap/app.php, public/index.php, config files,
+authentication scaffolding, and Vite/Tailwind configuration.
+
+Before production:
+- Add login/authentication and enforce auth middleware.
+- Add role/permission setup and policies.
+- Add full CRUD for farmers/products/receivings/expenses/payments.
+- Add void/reversal service with locked rows, audit reason, and stock restoration.
+- Add farmer ledger posting and reconciliation for receiving, payments, returns and reversals.
+- Add automated tests for multi-batch invoices, overselling, insufficient payments, voids and reports.
+- Review decimal arithmetic and avoid converting monetary values to float in final production code.
+- Add reporting, receipt printing, backups and deployment hardening.

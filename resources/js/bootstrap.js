@@ -1,0 +1,1 @@
+// Laravel Vite bootstrap placeholder.

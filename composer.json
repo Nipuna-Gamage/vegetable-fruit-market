@@ -1,0 +1,46 @@
+{
+  "name": "market/vegetable-fruit-market",
+  "type": "project",
+  "description": "Vegetable and Fruit Market Management System",
+  "keywords": ["laravel", "livewire", "market", "inventory", "pos"],
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "laravel/framework": "^12.0",
+    "livewire/livewire": "^3.6",
+    "spatie/laravel-permission": "^6.0"
+  },
+  "require-dev": {
+    "fakerphp/faker": "^1.23",
+    "laravel/pint": "^1.24",
+    "mockery/mockery": "^1.6",
+    "nunomaduro/collision": "^8.6",
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/",
+      "Database\\Factories\\": "database/factories/",
+      "Database\\Seeders\\": "database/seeders/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "post-autoload-dump": [
+      "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+      "@php artisan package:discover --ansi"
+    ],
+    "setup": [
+      "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+      "@php artisan key:generate",
+      "@php artisan migrate --force"
+    ]
+  },
+  "config": {"optimize-autoloader": true, "preferred-install": "dist", "sort-packages": true},
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
