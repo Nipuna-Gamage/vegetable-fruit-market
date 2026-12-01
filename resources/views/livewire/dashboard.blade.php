@@ -99,7 +99,7 @@
                                 <td class="p-2.5 font-semibold text-slate-900 font-mono">{{ $sale->invoice_no }}</td>
                                 <td class="p-2.5 text-slate-500">{{ $sale->sold_at->format('h:i A') }}</td>
                                 <td class="p-2.5">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold {{ $sale->status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold {{ $sale->status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
                                         {{ $sale->status === 'completed' ? 'සම්පූර්ණයි' : 'අවලංගුයි' }}
                                     </span>
                                 </td>

@@ -42,7 +42,7 @@
                                         class="rounded-lg border border-slate-200 p-2.5 text-left hover:border-emerald-500 hover:bg-emerald-50/50 transition group">
                                     <div class="flex justify-between items-start">
                                         <span class="block font-semibold text-xs text-slate-800 group-hover:text-emerald-800">{{ $batch->farmer->name }}</span>
-                                        <span class="font-mono text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{{ $batch->id }}</span>
+                                        <span class="font-mono text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{{ $batch->id }}</span>
                                     </div>
                                     <div class="mt-1 flex justify-between items-center text-xs">
                                         <span class="text-slate-500">තොගය: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
@@ -84,8 +84,8 @@
                 <div class="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-2">
                     <div class="flex justify-between items-start">
                         <div>
-                            <p class="font-semibold text-xs text-slate-900">{{ $line['product'] }}</p>
-                            <p class="text-[11px] text-slate-500">{{ $line['farmer'] }} · Batch #{{ $line['batch_id'] }}</p>
+                            <p class="font-semibold text-sm text-slate-900">{{ $line['product'] }}</p>
+                            <p class="text-xs text-slate-500">{{ $line['farmer'] }} · Batch #{{ $line['batch_id'] }}</p>
                         </div>
                         <button type="button" wire:click="removeBatch('{{ $key }}')" class="text-xs text-rose-600 hover:text-rose-800 font-medium">
                             ✕
@@ -93,16 +93,16 @@
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                            <label class="text-[10px] text-slate-500 block mb-0.5">ප්‍රමාණය (උපරිම {{ $line['available'] }})</label>
+                            <label class="text-xs text-slate-500 block mb-0.5">ප්‍රමාණය (උපරිම {{ $line['available'] }})</label>
                             <input type="number" min="0.001" max="{{ $line['available'] }}" step="0.001"
                                    wire:model.live.debounce.300ms="cart.{{ $key }}.quantity"
-                                   class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
+                                   class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                         </div>
                         <div>
-                            <label class="text-[10px] text-slate-500 block mb-0.5">මිල (Rs)</label>
+                            <label class="text-xs text-slate-500 block mb-0.5">මිල (Rs)</label>
                             <input type="number" min="0.01" step="0.01"
                                    wire:model.live.debounce.300ms="cart.{{ $key }}.unit_price"
-                                   class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
+                                   class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                         </div>
                     </div>
                     <div class="text-right text-xs font-bold text-slate-800 pt-1 border-t border-slate-200/60">
@@ -136,8 +136,8 @@
 
             <div class="grid grid-cols-2 gap-2 text-xs pt-1">
                 <div>
-                    <label class="block text-[11px] text-slate-600 mb-1">ගෙවීමේ ක්‍රමය</label>
-                    <select wire:model="paymentMethod" class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
+                    <label class="block text-xs text-slate-600 mb-1">ගෙවීමේ ක්‍රමය</label>
+                    <select wire:model="paymentMethod" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                         <option value="cash">මුදල් (Cash)</option>
                         <option value="card">කාඩ් (Card)</option>
                         <option value="bank">බැංකු (Bank)</option>
@@ -145,9 +145,9 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-[11px] text-slate-600 mb-1">ලැබුණු මුදල (Rs)</label>
+                    <label class="block text-xs text-slate-600 mb-1">ලැබුණු මුදල (Rs)</label>
                     <input type="number" min="0" step="0.01" wire:model.live="paidAmount"
-                           class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
+                           class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                 </div>
             </div>
 
@@ -183,7 +183,7 @@
                         <div class="flex justify-between">
                             <div>
                                 <span class="font-medium">{{ $item->product->name }}</span>
-                                <span class="text-slate-400 block text-[10px]">Batch #{{ $item->stock_receiving_item_id }} ({{ $item->batch->farmer->name ?? '' }})</span>
+                                <span class="text-slate-400 block text-xs">Batch #{{ $item->stock_receiving_item_id }} ({{ $item->batch->farmer->name ?? '' }})</span>
                             </div>
                             <div class="text-right">
                                 <span>{{ $item->quantity }} x {{ number_format((float)$item->unit_price, 2) }}</span>

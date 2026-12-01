@@ -18,7 +18,7 @@
                     <span class="text-3xl">🥬</span>
                     <div>
                         <div class="text-base font-extrabold tracking-tight text-white leading-tight">Market Manager</div>
-                        <div class="text-[11px] text-emerald-400 font-medium">Vegetable & Fruit System</div>
+                        <div class="text-xs text-emerald-400 font-medium">Vegetable & Fruit System</div>
                     </div>
                 </div>
 
@@ -39,7 +39,7 @@
                         <span>🧾</span> විකුණුම් සහ බිල්පත්
                     </a>
 
-                    <div class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
+                    <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                         තොග සහ භාණ්ඩ
                     </div>
 
@@ -58,7 +58,7 @@
                         <span>🥕</span> භාණ්ඩ නාමාවලිය
                     </a>
 
-                    <div class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
+                    <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                         ගොවීන් සහ මුදල්
                     </div>
 
@@ -83,7 +83,7 @@
                     </a>
 
                     @hasrole('admin')
-                        <div class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
+                        <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                             පරිපාලනය
                         </div>
                         <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('users.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
@@ -99,7 +99,7 @@
                 <div class="flex items-center justify-between mb-3">
                     <div class="truncate">
                         <p class="text-xs font-bold text-white truncate">{{ auth()->user()->name ?? 'System User' }}</p>
-                        <p class="text-[10px] text-slate-400 capitalize">තනතුර: {{ auth()->user()->roles->first()?->name ?? 'Staff' }}</p>
+                        <p class="text-xs text-slate-400 capitalize">තනතුර: {{ auth()->user()->roles->first()?->name ?? 'Staff' }}</p>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
