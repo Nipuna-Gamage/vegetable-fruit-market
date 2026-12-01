@@ -2,10 +2,10 @@
     <div class="flex items-center justify-between">
         <div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('stock.receivings') }}" class="text-slate-400 hover:text-slate-600 text-sm">← Back to GRN History</a>
+                <a href="{{ route('stock.receivings') }}" class="text-slate-400 hover:text-slate-600 text-sm">← GRN ඉතිහාසය වෙත</a>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800 mt-1">Goods Receiving Note (GRN)</h1>
-            <p class="text-sm text-slate-500">Record arriving farm produce batches, purchase costs, and retail prices</p>
+            <h1 class="text-2xl font-bold text-slate-800 mt-1">නව තොග ලබාගැනීම (GRN)</h1>
+            <p class="text-sm text-slate-500">ගොවීන්ගෙන් ලැබෙන අස්වනු Batch, ගැනුම් මිල සහ විකුණුම් මිල සටහන් කිරීම</p>
         </div>
     </div>
 
@@ -24,13 +24,13 @@
                 @error('reference_no') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Arrival Date & Time *</label>
+                <label class="block text-xs font-medium text-slate-700 mb-1">ලැබුණු දිනය හා වේලාව *</label>
                 <input type="datetime-local" wire:model="received_at" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                 @error('received_at') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-700 mb-1">Notes / Vehicle #</label>
-                <input type="text" wire:model="notes" placeholder="e.g. Morning lorry delivery from Badulla" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                <label class="block text-xs font-medium text-slate-700 mb-1">සටහන් / වාහන අංකය</label>
+                <input type="text" wire:model="notes" placeholder="උදා: බදුල්ල උදෑසන ලොරි සැපයුම" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
             </div>
         </div>
 
@@ -38,11 +38,11 @@
         <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden p-5 space-y-4">
             <div class="flex justify-between items-center">
                 <div>
-                    <h2 class="text-base font-bold text-slate-800">Received Batches List</h2>
-                    <p class="text-xs text-slate-500">Each line generates an independent stock batch credited to the selected farmer</p>
+                    <h2 class="text-base font-bold text-slate-800">ලැබුණු තොග ලැයිස්තුව</h2>
+                    <p class="text-xs text-slate-500">එක් එක් පේළියෙන් අදාළ ගොවියාට බැර වන වෙනම තොග Batch එකක් සෑදේ</p>
                 </div>
                 <button type="button" wire:click="addItemLine" class="rounded-lg bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                    + Add Another Item
+                    + තවත් අයිතමයක්
                 </button>
             </div>
 
@@ -52,7 +52,7 @@
                 @foreach($items as $idx => $line)
                     <div class="grid gap-3 sm:grid-cols-12 items-end border-b border-slate-100 pb-3">
                         <div class="sm:col-span-3">
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Farmer *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ගොවියා *</label>
                             <select wire:model="items.{{ $idx }}.farmer_id" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-emerald-500 focus:outline-none" required>
                                 @foreach($farmers as $f)
                                     <option value="{{ $f->id }}">{{ $f->name }}</option>
@@ -60,7 +60,7 @@
                             </select>
                         </div>
                         <div class="sm:col-span-3">
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Product *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">භාණ්ඩය *</label>
                             <select wire:model="items.{{ $idx }}.product_id" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-emerald-500 focus:outline-none" required>
                                 @foreach($products as $p)
                                     <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->unit->symbol }})</option>
@@ -68,21 +68,21 @@
                             </select>
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Quantity *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ප්‍රමාණය *</label>
                             <input type="number" step="0.001" min="0.001" wire:model.live="items.{{ $idx }}.quantity_received" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-emerald-500 focus:outline-none" required>
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Cost / Buying (Rs) *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ගැනුම් මිල (Rs) *</label>
                             <input type="number" step="0.01" min="0.01" wire:model.live="items.{{ $idx }}.buying_price" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-emerald-500 focus:outline-none" required>
                         </div>
                         <div class="sm:col-span-1">
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Retail (Rs) *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">විකුණුම් (Rs) *</label>
                             <input type="number" step="0.01" min="0.01" wire:model.live="items.{{ $idx }}.selling_price" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-emerald-500 focus:outline-none" required>
                         </div>
                         <div class="sm:col-span-1 flex justify-end">
                             @if(count($items) > 1)
                                 <button type="button" wire:click="removeItemLine({{ $idx }})" class="text-rose-600 hover:text-rose-800 text-xs font-semibold py-2">
-                                    Remove
+                                    ඉවත් කරන්න
                                 </button>
                             @endif
                         </div>
@@ -92,11 +92,11 @@
 
             <div class="flex justify-between items-center pt-4 border-t border-slate-200">
                 <div class="text-sm space-y-1">
-                    <p class="text-slate-600">Total Purchase Cost: <strong class="text-slate-900">Rs {{ number_format($this->totalCost, 2) }}</strong></p>
-                    <p class="text-slate-600">Expected Sales Revenue: <strong class="text-emerald-700">Rs {{ number_format($this->totalRetail, 2) }}</strong></p>
+                    <p class="text-slate-600">මුළු ගැනුම් වියදම: <strong class="text-slate-900">Rs {{ number_format($this->totalCost, 2) }}</strong></p>
+                    <p class="text-slate-600">අපේක්ෂිත විකුණුම් ආදායම: <strong class="text-emerald-700">Rs {{ number_format($this->totalRetail, 2) }}</strong></p>
                 </div>
                 <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 font-semibold text-white shadow-md disabled:opacity-50">
-                    Complete & Save GRN
+                    GRN සම්පූර්ණ කර සුරකින්න
                 </button>
             </div>
         </div>

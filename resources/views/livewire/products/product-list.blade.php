@@ -1,15 +1,15 @@
 <div class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Products Catalog</h1>
-            <p class="text-sm text-slate-500">Manage agricultural products, measurement units, and active catalog items</p>
+            <h1 class="text-2xl font-bold text-slate-800">භාණ්ඩ නාමාවලිය</h1>
+            <p class="text-sm text-slate-500">එළවළු, පලතුරු වර්ග සහ මිනුම් ඒකක කළමනාකරණය</p>
         </div>
         <div class="flex gap-2">
             <a href="{{ route('categories-units') }}" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 font-semibold text-slate-700 shadow-sm transition">
-                Manage Categories & Units
+                ප්‍රභේද සහ ඒකක
             </a>
             <button wire:click="openCreateModal" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">
-                + Add Product
+                + නව භාණ්ඩයක්
             </button>
         </div>
     </div>
@@ -23,12 +23,12 @@
     <!-- Filters -->
     <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center">
         <div class="flex-1 min-w-[200px]">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by product name or SKU..."
+            <input type="text" wire:model.live.debounce.300ms="search" placeholder="භාණ්ඩයේ නම හෝ SKU මගින් සොයන්න..."
                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
         </div>
         <div>
             <select wire:model.live="category_id" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                <option value="">All Categories</option>
+                <option value="">සියලු ප්‍රභේද (Categories)</option>
                 @foreach($categories as $cat)
                     <option value="{{ $cat->id }}">{{ $cat->name }}</option>
                 @endforeach
@@ -36,9 +36,9 @@
         </div>
         <div>
             <select wire:model.live="status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                <option value="all">All Status</option>
-                <option value="active">Active Only</option>
-                <option value="inactive">Inactive Only</option>
+                <option value="all">සියලු තත්ත්වයන්</option>
+                <option value="active">සක්‍රීය (Active)</option>
+                <option value="inactive">අක්‍රීය (Inactive)</option>
             </select>
         </div>
     </div>
@@ -59,32 +59,32 @@
                             <h3 class="font-bold text-slate-900 text-lg mt-1">{{ $prod->name }}</h3>
                         </div>
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {{ $prod->is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                            {{ $prod->is_active ? 'Active' : 'Inactive' }}
+                            {{ $prod->is_active ? 'සක්‍රීය' : 'අක්‍රීය' }}
                         </span>
                     </div>
                     <p class="text-xs text-slate-500 mb-4">
-                        SKU: <span class="font-mono">{{ $prod->sku ?? 'N/A' }}</span> · Unit: <strong>{{ $prod->unit->name }} ({{ $prod->unit->symbol }})</strong>
+                        SKU: <span class="font-mono">{{ $prod->sku ?? 'N/A' }}</span> · ඒකකය: <strong>{{ $prod->unit->name }} ({{ $prod->unit->symbol }})</strong>
                     </p>
                 </div>
 
                 <div class="border-t border-slate-100 pt-3">
                     <div class="flex justify-between items-center text-xs mb-3">
-                        <span class="text-slate-500">Available Stock:</span>
+                        <span class="text-slate-500">ලබාගත හැකි තොගය:</span>
                         <span class="font-bold text-sm {{ $totalStock <= 10 ? 'text-rose-600' : 'text-emerald-700' }}">
                             {{ number_format($totalStock, $prod->unit->precision ?? 2) }} {{ $prod->unit->symbol }}
                         </span>
                     </div>
                     <div class="flex justify-between items-center text-xs text-slate-500 mb-3">
-                        <span>Active Batches: {{ $prod->batches->where('remaining_quantity', '>', 0)->count() }}</span>
+                        <span>සක්‍රීය Batches: {{ $prod->batches->where('remaining_quantity', '>', 0)->count() }}</span>
                     </div>
                     <button wire:click="openEditModal({{ $prod->id }})" class="w-full text-center rounded-lg border border-slate-300 hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700">
-                        Edit Product Details
+                        විස්තර සංස්කරණය
                     </button>
                 </div>
             </div>
         @empty
             <div class="sm:col-span-3 rounded-xl bg-white p-8 text-center text-slate-500 border border-slate-200">
-                No products found matching criteria.
+                සෙවුමට ගැලපෙන භාණ්ඩ හමු නොවීය.
             </div>
         @endforelse
     </div>
@@ -98,25 +98,25 @@
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-start border-b pb-3">
-                    <h2 class="text-lg font-bold text-slate-900">{{ $editingProductId ? 'Edit Product' : 'Add New Product' }}</h2>
+                    <h2 class="text-lg font-bold text-slate-900">{{ $editingProductId ? 'භාණ්ඩය සංස්කරණය' : 'නව භාණ්ඩයක් එක් කරන්න' }}</h2>
                     <button wire:click="closeModal" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
                 <form wire:submit.prevent="save" class="space-y-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Product Name *</label>
-                        <input type="text" wire:model="name" placeholder="e.g. Tomatoes (Country)" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">භාණ්ඩයේ නම *</label>
+                        <input type="text" wire:model="name" placeholder="උදා: Tomatoes (Country)" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('name') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">SKU / Code</label>
-                            <input type="text" wire:model="sku" placeholder="e.g. VEG-TOMATO" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                            <label class="block text-xs font-medium text-slate-700 mb-1">SKU / කේතය</label>
+                            <input type="text" wire:model="sku" placeholder="උදා: VEG-TOMATO" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                             @error('sku') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ප්‍රභේදය (Category)</label>
                             <select wire:model="prod_category_id" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
-                                <option value="">None</option>
+                                <option value="">නැත</option>
                                 @foreach($categories as $cat)
                                     <option value="{{ $cat->id }}">{{ $cat->name }}</option>
                                 @endforeach
@@ -124,7 +124,7 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Measurement Unit *</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">මිනුම් ඒකකය (Unit) *</label>
                         <select wire:model="prod_unit_id" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                             @foreach($units as $u)
                                 <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->symbol }})</option>
@@ -133,19 +133,19 @@
                         @error('prod_unit_id') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">විස්තරය</label>
                         <textarea wire:model="description" rows="2" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none"></textarea>
                     </div>
                     <div class="flex items-center gap-2 pt-1">
                         <label class="flex items-center text-xs text-slate-700 cursor-pointer">
                             <input type="checkbox" wire:model="is_active" class="rounded border-slate-300 text-emerald-600 mr-2">
-                            Active in POS and Receiving
+                            POS සහ තොග ලබාගැනීමේදී සක්‍රීයයි
                         </label>
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t">
-                        <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                        <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
                         <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                            {{ $editingProductId ? 'Update Product' : 'Save Product' }}
+                            {{ $editingProductId ? 'යාවත්කාලීන කරන්න' : 'සුරකින්න' }}
                         </button>
                     </div>
                 </form>

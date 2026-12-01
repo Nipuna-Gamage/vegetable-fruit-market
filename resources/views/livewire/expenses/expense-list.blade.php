@@ -1,11 +1,11 @@
 <div class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Operational Expenses</h1>
-            <p class="text-sm text-slate-500">Track market operating overheads, utilities, logistics and daily costs</p>
+            <h1 class="text-2xl font-bold text-slate-800">මෙහෙයුම් වියදම් (Expenses)</h1>
+            <p class="text-sm text-slate-500">ප්‍රවාහන, විදුලි, කුලී සහ දෛනික වෙළඳපොළ වියදම් සටහන් කිරීම</p>
         </div>
         <button wire:click="openModal" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">
-            + Record Expense
+            + වියදමක් සටහන් කරන්න
         </button>
     </div>
 
@@ -18,11 +18,11 @@
     <!-- Expense Stats -->
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Today's Operating Expenses</p>
+            <p class="text-xs font-medium text-slate-500">අද දින වියදම්</p>
             <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format((float)$todayTotal, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">This Month's Total Expenses</p>
+            <p class="text-xs font-medium text-slate-500">මෙම මාසයේ මුළු වියදම්</p>
             <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ number_format((float)$monthTotal, 2) }}</p>
         </div>
     </div>
@@ -30,21 +30,21 @@
     <!-- Filters -->
     <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center">
         <div class="flex-1 min-w-[200px]">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search description or reference..."
+            <input type="text" wire:model.live.debounce.300ms="search" placeholder="විස්තරය හෝ Reference මගින් සොයන්න..."
                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
         </div>
         <div>
             <select wire:model.live="selectedCategory" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                <option value="">All Categories</option>
+                <option value="">සියලු වර්ග (Categories)</option>
                 @foreach($categories as $cat)
                     <option value="{{ $cat }}">{{ $cat }}</option>
                 @endforeach
             </select>
         </div>
         <div class="flex items-center gap-2 text-sm text-slate-600">
-            <span>From:</span>
+            <span>සිට:</span>
             <input type="date" wire:model.live="fromDate" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
-            <span>To:</span>
+            <span>දක්වා:</span>
             <input type="date" wire:model.live="toDate" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
         </div>
     </div>
@@ -53,13 +53,13 @@
     <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                     <tr>
-                        <th class="p-3">Date</th>
-                        <th class="p-3">Category</th>
-                        <th class="p-3">Description</th>
-                        <th class="p-3">Method / Ref</th>
-                        <th class="p-3 text-right">Amount</th>
+                        <th class="p-3">දිනය</th>
+                        <th class="p-3">වර්ගය</th>
+                        <th class="p-3">විස්තරය</th>
+                        <th class="p-3">ක්‍රමය / Ref</th>
+                        <th class="p-3 text-right">මුදල</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -77,7 +77,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="p-6 text-center text-slate-500">No expense records found.</td>
+                            <td colspan="5" class="p-6 text-center text-slate-500">වියදම් වාර්තා හමු නොවීය.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -93,17 +93,17 @@
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-start border-b pb-3">
-                    <h2 class="text-lg font-bold text-slate-900">Record Operational Expense</h2>
+                    <h2 class="text-lg font-bold text-slate-900">නව වියදමක් සටහන් කරන්න</h2>
                     <button wire:click="closeModal" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
                 <form wire:submit.prevent="saveExpense" class="space-y-3">
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Expense Date *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">වියදම් දිනය *</label>
                             <input type="date" wire:model="expense_date" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Category *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">වර්ගය (Category) *</label>
                             <select wire:model="category" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                                 @foreach($categories as $cat)
                                     <option value="{{ $cat }}">{{ $cat }}</option>
@@ -112,33 +112,33 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Amount (Rs) *</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">මුදල (Rs) *</label>
                         <input type="number" step="0.01" min="0.01" wire:model="amount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('amount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Description / Notes</label>
-                        <input type="text" wire:model="description" placeholder="e.g. Fuel for delivery van" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1">විස්තරය / සටහන්</label>
+                        <input type="text" wire:model="description" placeholder="උදා: ප්‍රවාහන ඉන්ධන වියදම" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Payment Method</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ ක්‍රමය</label>
                             <select wire:model="payment_method" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
-                                <option value="cash">Cash</option>
-                                <option value="bank">Bank Transfer</option>
-                                <option value="card">Card</option>
-                                <option value="other">Other</option>
+                                <option value="cash">මුදල් (Cash)</option>
+                                <option value="bank">බැංකු (Bank)</option>
+                                <option value="card">කාඩ් (Card)</option>
+                                <option value="other">වෙනත්</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Voucher / Receipt #</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">වවුචර් / රිසිට් #</label>
                             <input type="text" wire:model="reference" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                         </div>
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t">
-                        <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                        <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
                         <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                            Save Expense
+                            වියදම සුරකින්න
                         </button>
                     </div>
                 </form>

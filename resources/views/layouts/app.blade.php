@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="si">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,69 +26,69 @@
                 <nav class="space-y-1 text-sm font-medium">
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('dashboard') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('dashboard') }}">
-                        <span>📊</span> Dashboard
+                        <span>📊</span> මුල් පිටුව
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('pos') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('pos') }}">
-                        <span>💳</span> POS / Checkout
+                        <span>💳</span> බිල්පත් / POS
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('sales.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('sales.index') }}">
-                        <span>🧾</span> Sales & Invoices
+                        <span>🧾</span> විකුණුම් සහ බිල්පත්
                     </a>
 
                     <div class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
-                        Inventory & Produce
+                        තොග සහ භාණ්ඩ
                     </div>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.receivings*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('stock.receivings') }}">
-                        <span>📦</span> Goods Receiving (GRN)
+                        <span>📦</span> තොග ලබාගැනීම් (GRN)
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.adjustments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('stock.adjustments') }}">
-                        <span>⚠️</span> Stock Adjustments
+                        <span>⚠️</span> තොග ගැලපීම්
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('products.*') || request()->routeIs('categories-units') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('products.index') }}">
-                        <span>🥕</span> Products & Catalog
+                        <span>🥕</span> භාණ්ඩ නාමාවලිය
                     </a>
 
                     <div class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
-                        Growers & Finance
+                        ගොවීන් සහ මුදල්
                     </div>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('farmers.index') || request()->routeIs('farmers.show') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('farmers.index') }}">
-                        <span>🧑‍🌾</span> Farmers & Ledgers
+                        <span>🧑‍🌾</span> ගොවීන් සහ ගිණුම්
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('farmers.payments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('farmers.payments') }}">
-                        <span>💸</span> Farmer Payments
+                        <span>💸</span> ගොවි ගෙවීම්
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('expenses.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('expenses.index') }}">
-                        <span>📉</span> Expenses
+                        <span>📉</span> වියදම්
                     </a>
 
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('reports.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('reports.index') }}">
-                        <span>📈</span> Reports & Analytics
+                        <span>📈</span> වාර්තා සහ විශ්ලේෂණ
                     </a>
 
                     @hasrole('admin')
                         <div class="pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3">
-                            Administration
+                            පරිපාලනය
                         </div>
                         <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('users.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                            href="{{ route('users.index') }}">
-                            <span>👥</span> Staff & Users
+                            <span>👥</span> පරිශීලකයින්
                         </a>
                     @endhasrole
                 </nav>
@@ -99,13 +99,13 @@
                 <div class="flex items-center justify-between mb-3">
                     <div class="truncate">
                         <p class="text-xs font-bold text-white truncate">{{ auth()->user()->name ?? 'System User' }}</p>
-                        <p class="text-[10px] text-slate-400 capitalize">Role: {{ auth()->user()->roles->first()?->name ?? 'Staff' }}</p>
+                        <p class="text-[10px] text-slate-400 capitalize">තනතුර: {{ auth()->user()->roles->first()?->name ?? 'Staff' }}</p>
                     </div>
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="w-full rounded-lg bg-slate-800 hover:bg-slate-700 py-2 text-xs font-medium text-slate-300 hover:text-white transition">
-                        Sign Out
+                        ඉවත් වන්න (Sign Out)
                     </button>
                 </form>
             </div>

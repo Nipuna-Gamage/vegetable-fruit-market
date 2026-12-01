@@ -1,10 +1,10 @@
 <div class="mx-auto max-w-7xl space-y-6">
     <div>
         <div class="flex items-center gap-2">
-            <a href="{{ route('products.index') }}" class="text-slate-400 hover:text-slate-600 text-sm">← Back to Products</a>
+            <a href="{{ route('products.index') }}" class="text-slate-400 hover:text-slate-600 text-sm">← භාණ්ඩ වෙත ආපසු</a>
         </div>
-        <h1 class="text-2xl font-bold text-slate-800 mt-1">Categories & Measurement Units</h1>
-        <p class="text-sm text-slate-500">Configure product categories and units of measurement</p>
+        <h1 class="text-2xl font-bold text-slate-800 mt-1">ප්‍රභේද (Categories) සහ මිනුම් ඒකක (Units)</h1>
+        <p class="text-sm text-slate-500">භාණ්ඩ ප්‍රභේද සහ මිනුම් ඒකක සකස් කරන්න</p>
     </div>
 
     @if (session()->has('success'))
@@ -17,23 +17,23 @@
         <!-- Categories Section -->
         <div class="space-y-4">
             <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                <h2 class="text-lg font-bold text-slate-900 mb-3">{{ $editingCategoryId ? 'Edit Category' : 'Create Category' }}</h2>
+                <h2 class="text-lg font-bold text-slate-900 mb-3">{{ $editingCategoryId ? 'ප්‍රභේදය සංස්කරණය' : 'නව ප්‍රභේදයක් සාදන්න' }}</h2>
                 <form wire:submit.prevent="saveCategory" class="space-y-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Category Name *</label>
-                        <input type="text" wire:model="categoryName" placeholder="e.g. Root Vegetables" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ප්‍රභේදයේ නම *</label>
+                        <input type="text" wire:model="categoryName" placeholder="උදා: Root Vegetables" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('categoryName') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
-                        <input type="text" wire:model="categoryDescription" placeholder="Optional details..." class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1">විස්තරය</label>
+                        <input type="text" wire:model="categoryDescription" placeholder="විකල්ප විස්තර..." class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                     </div>
                     <div class="flex gap-2">
                         @if($editingCategoryId)
-                            <button type="button" wire:click="cancelCategory" class="rounded-lg border px-3 py-1.5 text-xs font-semibold text-slate-700">Cancel</button>
+                            <button type="button" wire:click="cancelCategory" class="rounded-lg border px-3 py-1.5 text-xs font-semibold text-slate-700">අවලංගු කරන්න</button>
                         @endif
                         <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-white">
-                            {{ $editingCategoryId ? 'Update Category' : 'Save Category' }}
+                            {{ $editingCategoryId ? 'යාවත්කාලීන කරන්න' : 'සුරකින්න' }}
                         </button>
                     </div>
                 </form>
@@ -41,11 +41,11 @@
 
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                    <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                         <tr>
-                            <th class="p-3">Category</th>
-                            <th class="p-3">Products</th>
-                            <th class="p-3 text-right">Action</th>
+                            <th class="p-3">ප්‍රභේදය</th>
+                            <th class="p-3">භාණ්ඩ</th>
+                            <th class="p-3 text-right">ක්‍රියා</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -55,10 +55,10 @@
                                     <p class="font-semibold text-slate-900">{{ $cat->name }}</p>
                                     @if($cat->description)<p class="text-xs text-slate-500">{{ $cat->description }}</p>@endif
                                 </td>
-                                <td class="p-3 text-slate-600 text-xs">{{ $cat->products_count }} products</td>
+                                <td class="p-3 text-slate-600 text-xs">{{ $cat->products_count }}</td>
                                 <td class="p-3 text-right">
                                     <button wire:click="editCategory({{ $cat->id }})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
-                                        Edit
+                                        සංස්කරණය
                                     </button>
                                 </td>
                             </tr>
@@ -71,31 +71,31 @@
         <!-- Units Section -->
         <div class="space-y-4">
             <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                <h2 class="text-lg font-bold text-slate-900 mb-3">{{ $editingUnitId ? 'Edit Unit' : 'Create Unit of Measure' }}</h2>
+                <h2 class="text-lg font-bold text-slate-900 mb-3">{{ $editingUnitId ? 'ඒකකය සංස්කරණය' : 'නව මිනුම් ඒකකයක්' }}</h2>
                 <form wire:submit.prevent="saveUnit" class="space-y-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Unit Name *</label>
-                        <input type="text" wire:model="unitName" placeholder="e.g. Kilogram" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ඒකකයේ නම *</label>
+                        <input type="text" wire:model="unitName" placeholder="උදා: Kilogram" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('unitName') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Symbol *</label>
-                            <input type="text" wire:model="unitSymbol" placeholder="e.g. kg" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">සංකේතය (Symbol) *</label>
+                            <input type="text" wire:model="unitSymbol" placeholder="උදා: kg" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                             @error('unitSymbol') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Decimal Precision (0-4) *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">දශම ස්ථාන (0-4) *</label>
                             <input type="number" min="0" max="4" wire:model="unitPrecision" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                             @error('unitPrecision') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                         </div>
                     </div>
                     <div class="flex gap-2">
                         @if($editingUnitId)
-                            <button type="button" wire:click="cancelUnit" class="rounded-lg border px-3 py-1.5 text-xs font-semibold text-slate-700">Cancel</button>
+                            <button type="button" wire:click="cancelUnit" class="rounded-lg border px-3 py-1.5 text-xs font-semibold text-slate-700">අවලංගු කරන්න</button>
                         @endif
                         <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-white">
-                            {{ $editingUnitId ? 'Update Unit' : 'Save Unit' }}
+                            {{ $editingUnitId ? 'යාවත්කාලීන කරන්න' : 'සුරකින්න' }}
                         </button>
                     </div>
                 </form>
@@ -103,13 +103,13 @@
 
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                    <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                         <tr>
-                            <th class="p-3">Name</th>
+                            <th class="p-3">නම</th>
                             <th class="p-3">Symbol</th>
                             <th class="p-3">Precision</th>
-                            <th class="p-3">Products</th>
-                            <th class="p-3 text-right">Action</th>
+                            <th class="p-3">භාණ්ඩ</th>
+                            <th class="p-3 text-right">ක්‍රියා</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -118,10 +118,10 @@
                                 <td class="p-3 font-semibold text-slate-900">{{ $u->name }}</td>
                                 <td class="p-3 font-mono font-bold text-emerald-700">{{ $u->symbol }}</td>
                                 <td class="p-3 text-slate-600 text-xs">{{ $u->precision }} decimals</td>
-                                <td class="p-3 text-slate-600 text-xs">{{ $u->products_count }} products</td>
+                                <td class="p-3 text-slate-600 text-xs">{{ $u->products_count }}</td>
                                 <td class="p-3 text-right">
                                     <button wire:click="editUnit({{ $u->id }})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
-                                        Edit
+                                        සංස්කරණය
                                     </button>
                                 </td>
                             </tr>

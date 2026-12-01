@@ -1,41 +1,41 @@
 <div class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Market Analytics & Reports</h1>
-            <p class="text-sm text-slate-500">Comprehensive sales, inventory valuation, farmer payouts, and system audit trail</p>
+            <h1 class="text-2xl font-bold text-slate-800">වෙළඳපොළ වාර්තා සහ විශ්ලේෂණ</h1>
+            <p class="text-sm text-slate-500">විකුණුම්, තොග වටිනාකම්, ගොවි ගිණුම් පියවීම්, ලාභ-අලාභ සහ Audit ලොග්</p>
         </div>
         <button onclick="window.print()" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm">
-            🖨️ Print Report View
+            🖨️ වාර්තාව මුද්‍රණය (Print)
         </button>
     </div>
 
     <!-- Navigation Tabs -->
     <div class="flex border-b border-slate-200 gap-2 overflow-x-auto text-sm font-medium">
         <button wire:click="setTab('sales')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'sales' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-            📊 Sales & Revenue
+            📊 විකුණුම් සහ ආදායම්
         </button>
         <button wire:click="setTab('inventory')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'inventory' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-            📦 Stock & Valuation
+            📦 තොග සහ වටිනාකම
         </button>
         <button wire:click="setTab('farmers')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'farmers' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-            🧑‍🌾 Farmer Settlements
+            🧑‍🌾 ගොවි ගිණුම් පියවීම්
         </button>
         <button wire:click="setTab('pnl')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'pnl' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-            💰 Profit & Loss
+            💰 ලාභ සහ අලාභ (P&L)
         </button>
         <button wire:click="setTab('audit')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'audit' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-            🛡️ Audit Trail Logs
+            🛡️ Audit ලොග්
         </button>
     </div>
 
     <!-- Date Range Picker for periodic tabs -->
     @if(in_array($activeTab, ['sales', 'pnl']))
         <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center text-sm">
-            <span class="font-semibold text-slate-700">Reporting Period:</span>
+            <span class="font-semibold text-slate-700">වාර්තා කාලසීමාව:</span>
             <div class="flex items-center gap-2">
-                <span>From:</span>
+                <span>සිට:</span>
                 <input type="date" wire:model.live="fromDate" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-                <span>To:</span>
+                <span>දක්වා:</span>
                 <input type="date" wire:model.live="toDate" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
             </div>
         </div>
@@ -46,42 +46,42 @@
         <div class="space-y-6">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Gross Sales Revenue</p>
+                    <p class="text-xs font-medium text-slate-500">මුළු විකුණුම් ආදායම</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($totalRevenue, 2) }}</p>
-                    <p class="text-xs text-slate-400 mt-1">{{ $invoiceCount }} completed invoices</p>
+                    <p class="text-xs text-slate-400 mt-1">සම්පූර්ණ බිල්පත් {{ $invoiceCount }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Cost of Goods Sold (COGS)</p>
+                    <p class="text-xs font-medium text-slate-500">විකුණූ භාණ්ඩවල ගැනුම් පිරිවැය (COGS)</p>
                     <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format((float)$cogs, 2) }}</p>
-                    <p class="text-xs text-slate-400 mt-1">Batch purchase cost base</p>
+                    <p class="text-xs text-slate-400 mt-1">Batch ගැනුම් මිල පදනම</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Gross Trade Profit</p>
+                    <p class="text-xs font-medium text-slate-500">දළ වෙළඳ ලාභය</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($grossProfit, 2) }}</p>
-                    <p class="text-xs text-emerald-600 mt-1 font-semibold">{{ $profitMargin }}% Gross Margin</p>
+                    <p class="text-xs text-emerald-600 mt-1 font-semibold">{{ $profitMargin }}% ලාභ ආන්තිකය</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Discounts Given</p>
+                    <p class="text-xs font-medium text-slate-500">දුන් වට්ටම්</p>
                     <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ number_format($totalDiscounts, 2) }}</p>
-                    <p class="text-xs text-slate-400 mt-1">Voided Sales: {{ $voidedSales->count() }}</p>
+                    <p class="text-xs text-slate-400 mt-1">Void කළ බිල්පත්: {{ $voidedSales->count() }}</p>
                 </div>
             </div>
 
             <!-- Invoices breakdown -->
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <div class="p-4 border-b bg-slate-50">
-                    <h2 class="text-sm font-bold text-slate-800">Invoices in Selected Period</h2>
+                    <h2 class="text-sm font-bold text-slate-800">තෝරාගත් කාලසීමාවේ බිල්පත්</h2>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                        <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="p-3">Invoice #</th>
-                                <th class="p-3">Date</th>
-                                <th class="p-3">Status</th>
-                                <th class="p-3 text-right">Subtotal</th>
-                                <th class="p-3 text-right">Discount</th>
-                                <th class="p-3 text-right">Net Total</th>
+                                <th class="p-3">දිනය</th>
+                                <th class="p-3">තත්ත්වය</th>
+                                <th class="p-3 text-right">උප එකතුව</th>
+                                <th class="p-3 text-right">වට්ටම</th>
+                                <th class="p-3 text-right">මුළු මුදල</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -91,7 +91,7 @@
                                     <td class="p-3 text-slate-600">{{ $sale->sold_at->format('M d, Y h:i A') }}</td>
                                     <td class="p-3">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800">
-                                            Completed
+                                            සම්පූර්ණයි
                                         </span>
                                     </td>
                                     <td class="p-3 text-right">Rs {{ number_format((float)$sale->subtotal, 2) }}</td>
@@ -99,7 +99,7 @@
                                     <td class="p-3 text-right font-bold text-slate-900">Rs {{ number_format((float)$sale->total, 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="p-6 text-center text-slate-500">No completed sales in this period.</td></tr>
+                                <tr><td colspan="6" class="p-6 text-center text-slate-500">මෙම කාලසීමාව තුළ විකුණුම් කිසිවක් නොමැත.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -113,40 +113,40 @@
         <div class="space-y-6">
             <div class="grid gap-4 sm:grid-cols-3">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Total Stock Inventory (Cost Value)</p>
+                    <p class="text-xs font-medium text-slate-500">පවතින තොගයේ ගැනුම් වටිනාකම (Cost)</p>
                     <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format($stockCostValuation, 2) }}</p>
-                    <p class="text-xs text-slate-400 mt-1">Capital invested in standing stock</p>
+                    <p class="text-xs text-slate-400 mt-1">තොග සඳහා ආයෝජිත ප්‍රාග්ධනය</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Total Stock Inventory (Retail Value)</p>
+                    <p class="text-xs font-medium text-slate-500">පවතින තොගයේ විකුණුම් වටිනාකම (Retail)</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($stockRetailValuation, 2) }}</p>
-                    <p class="text-xs text-emerald-600 mt-1 font-semibold">Expected revenue upon full sale</p>
+                    <p class="text-xs text-emerald-600 mt-1 font-semibold">සම්පූර්ණ විකුණුමෙන් අපේක්ෂිත ආදායම</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Projected Inventory Margin</p>
+                    <p class="text-xs font-medium text-slate-500">අපේක්ෂිත තොග ලාභය</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">
                         Rs {{ number_format(max(0, $stockRetailValuation - $stockCostValuation), 2) }}
                     </p>
-                    <p class="text-xs text-slate-400 mt-1">{{ count($lowStockBatches) }} batches low on stock</p>
+                    <p class="text-xs text-slate-400 mt-1">අඩු තොග Batches {{ count($lowStockBatches) }}</p>
                 </div>
             </div>
 
             <!-- Batches table -->
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <div class="p-4 border-b bg-slate-50">
-                    <h2 class="text-sm font-bold text-slate-800">Current Stock Batches Breakdown</h2>
+                    <h2 class="text-sm font-bold text-slate-800">වත්මන් තොග Batches විස්තරය</h2>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                        <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                             <tr>
                                 <th class="p-3">Batch ID</th>
-                                <th class="p-3">Product</th>
-                                <th class="p-3">Farmer</th>
-                                <th class="p-3 text-right">Available Qty</th>
-                                <th class="p-3 text-right">Cost Price</th>
-                                <th class="p-3 text-right">Retail Price</th>
-                                <th class="p-3 text-right">Stock Valuation</th>
+                                <th class="p-3">භාණ්ඩය</th>
+                                <th class="p-3">ගොවියා</th>
+                                <th class="p-3 text-right">ඉතිරි ප්‍රමාණය</th>
+                                <th class="p-3 text-right">ගැනුම් මිල</th>
+                                <th class="p-3 text-right">විකුණුම් මිල</th>
+                                <th class="p-3 text-right">තොග වටිනාකම</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -179,15 +179,15 @@
         <div class="space-y-6">
             <div class="grid gap-4 sm:grid-cols-3">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Total Produce Delivered (All Time)</p>
+                    <p class="text-xs font-medium text-slate-500">මුළු සැපයුම් වටිනාකම</p>
                     <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format($totalFarmerDelivered, 2) }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Total Payouts Made to Farmers</p>
+                    <p class="text-xs font-medium text-slate-500">ගොවීන්ට ගෙවූ මුළු මුදල</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($totalFarmerPaid, 2) }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium uppercase text-slate-500">Net Outstanding Farmer Payables</p>
+                    <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු මුළු ශේෂය</p>
                     <p class="mt-2 text-2xl font-bold {{ $totalFarmerPayable > 0 ? 'text-rose-600' : 'text-slate-900' }}">
                         Rs {{ number_format($totalFarmerPayable, 2) }}
                     </p>
@@ -197,14 +197,14 @@
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                        <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                             <tr>
-                                <th class="p-3">Farmer Name</th>
-                                <th class="p-3">Phone</th>
-                                <th class="p-3 text-right">Total Goods Delivered</th>
-                                <th class="p-3 text-right">Total Payments Made</th>
-                                <th class="p-3 text-right">Outstanding Balance</th>
-                                <th class="p-3 text-right">Action</th>
+                                <th class="p-3">ගොවියාගේ නම</th>
+                                <th class="p-3">දුරකථන</th>
+                                <th class="p-3 text-right">සැපයුම් වටිනාකම</th>
+                                <th class="p-3 text-right">ගෙවූ මුදල</th>
+                                <th class="p-3 text-right">ගෙවිය යුතු ශේෂය</th>
+                                <th class="p-3 text-right">ක්‍රියා</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -219,7 +219,7 @@
                                     </td>
                                     <td class="p-3 text-right">
                                         <a href="{{ route('farmers.show', $f->id) }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
-                                            View Statement
+                                            ගිණුම බලන්න
                                         </a>
                                     </td>
                                 </tr>
@@ -234,26 +234,26 @@
     <!-- TAB 4: PROFIT & LOSS -->
     @if($activeTab === 'pnl')
         <div class="rounded-xl bg-white shadow-sm border border-slate-200 p-6 max-w-3xl mx-auto space-y-4">
-            <h2 class="text-lg font-bold text-slate-900 border-b pb-3">Income & Operating Profit Statement</h2>
+            <h2 class="text-lg font-bold text-slate-900 border-b pb-3">ආදායම් සහ ලාභ-අලාභ ප්‍රකාශනය (P&L)</h2>
             <div class="space-y-3 text-sm">
                 <div class="flex justify-between py-1">
-                    <span class="text-slate-700 font-medium">Sales Revenue (Completed Invoices)</span>
+                    <span class="text-slate-700 font-medium">විකුණුම් ආදායම (සම්පූර්ණ බිල්පත්)</span>
                     <span class="font-bold text-slate-900">Rs {{ number_format($totalRevenue, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-1 text-slate-600 pl-4">
-                    <span>Less: Cost of Goods Sold (Purchase Cost of Produce)</span>
+                    <span>අඩු කරන්න: විකුණූ භාණ්ඩවල ගැනුම් පිරිවැය (COGS)</span>
                     <span class="text-rose-600">- Rs {{ number_format((float)$cogs, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-2 border-t border-b font-bold text-base bg-slate-50 px-3 rounded">
-                    <span>Gross Profit</span>
+                    <span>දළ ලාභය (Gross Profit)</span>
                     <span class="text-emerald-700">Rs {{ number_format($grossProfit, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-1 text-slate-600 pl-4">
-                    <span>Less: Operating Expenses (Utilities, Logistics, Labor, Waste)</span>
+                    <span>අඩු කරන්න: මෙහෙයුම් වියදම් (විදුලි, ප්‍රවාහන, වැටුප් ආදිය)</span>
                     <span class="text-rose-600">- Rs {{ number_format((float)$periodExpenses, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-3 border-t-2 border-slate-900 font-bold text-lg bg-emerald-50 px-3 rounded">
-                    <span class="text-slate-900">Net Operating Profit</span>
+                    <span class="text-slate-900">ශුද්ධ මෙහෙයුම් ලාභය (Net Profit)</span>
                     <span class="{{ $netOperatingProfit >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">
                         Rs {{ number_format($netOperatingProfit, 2) }}
                     </span>
@@ -267,12 +267,12 @@
         <div class="space-y-4">
             <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center">
                 <div class="flex-1 min-w-[200px]">
-                    <input type="text" wire:model.live.debounce.300ms="auditSearch" placeholder="Search audit logs..."
+                    <input type="text" wire:model.live.debounce.300ms="auditSearch" placeholder="Audit ලොග් සොයන්න..."
                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
                 </div>
                 <div>
                     <select wire:model.live="auditAction" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                        <option value="">All Actions</option>
+                        <option value="">සියලුම ක්‍රියා</option>
                         <option value="sale.created">Sale Created</option>
                         <option value="sale.voided">Sale Voided</option>
                         <option value="stock.received">Stock Received</option>
@@ -285,13 +285,13 @@
 
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                    <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                         <tr>
-                            <th class="p-3">Timestamp</th>
-                            <th class="p-3">User</th>
-                            <th class="p-3">Action</th>
-                            <th class="p-3">Subject</th>
-                            <th class="p-3">Audit Details</th>
+                            <th class="p-3">වේලාව</th>
+                            <th class="p-3">පරිශීලක</th>
+                            <th class="p-3">ක්‍රියාව</th>
+                            <th class="p-3">අදාළ අංකය</th>
+                            <th class="p-3">විස්තර</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -309,7 +309,7 @@
                                 <td class="p-3 text-slate-700 text-xs">{{ $log->description }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="p-6 text-center text-slate-500">No audit logs found.</td></tr>
+                            <tr><td colspan="5" class="p-6 text-center text-slate-500">Audit ලොග් හමු නොවීය.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

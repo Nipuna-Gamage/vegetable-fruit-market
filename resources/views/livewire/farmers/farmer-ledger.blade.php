@@ -2,13 +2,13 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('farmers.index') }}" class="text-slate-400 hover:text-slate-600 text-sm">← Back to Farmers</a>
+                <a href="{{ route('farmers.index') }}" class="text-slate-400 hover:text-slate-600 text-sm">← ගොවීන් වෙත ආපසු</a>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800 mt-1">{{ $farmer->name }} - Farmer Account & Ledger</h1>
-            <p class="text-sm text-slate-500">Phone: {{ $farmer->phone ?? 'N/A' }} · NIC: {{ $farmer->nic ?? 'N/A' }} · {{ $farmer->address ?? '' }}</p>
+            <h1 class="text-2xl font-bold text-slate-800 mt-1">{{ $farmer->name }} - ගොවි ගිණුම සහ ලෙජරය</h1>
+            <p class="text-sm text-slate-500">දුරකථන: {{ $farmer->phone ?? 'N/A' }} · NIC: {{ $farmer->nic ?? 'N/A' }} · {{ $farmer->address ?? '' }}</p>
         </div>
         <button wire:click="openPaymentModal" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">
-            + Make Payment to Farmer
+            + ගොවියාට මුදල් ගෙවන්න
         </button>
     </div>
 
@@ -21,15 +21,15 @@
     <!-- Financial Summary Cards -->
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Goods Value (Credit)</p>
+            <p class="text-xs font-medium text-slate-500">මුළු සැපයුම් වටිනාකම (Credit)</p>
             <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format($farmer->total_received, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Payments Made (Debit)</p>
+            <p class="text-xs font-medium text-slate-500">ගෙවූ මුළු මුදල (Debit)</p>
             <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($farmer->total_paid, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Outstanding Balance Payable</p>
+            <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ශේෂය</p>
             <p class="mt-2 text-2xl font-bold {{ $farmer->balance > 0 ? 'text-rose-600' : 'text-slate-900' }}">
                 Rs {{ number_format($farmer->balance, 2) }}
             </p>
@@ -39,17 +39,17 @@
     <!-- Ledger Entries -->
     <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-200 bg-slate-50">
-            <h2 class="text-base font-bold text-slate-800">Account Statement & Transactions Ledger</h2>
+            <h2 class="text-base font-bold text-slate-800">ගිණුම් ප්‍රකාශය (Ledger)</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                     <tr>
-                        <th class="p-3">Date</th>
-                        <th class="p-3">Type</th>
-                        <th class="p-3">Description</th>
-                        <th class="p-3 text-right">Debit (Payment/Return)</th>
-                        <th class="p-3 text-right">Credit (Goods Value)</th>
+                        <th class="p-3">දිනය</th>
+                        <th class="p-3">වර්ගය</th>
+                        <th class="p-3">විස්තරය</th>
+                        <th class="p-3 text-right">Debit (ගෙවීම්/ආපසු)</th>
+                        <th class="p-3 text-right">Credit (භාණ්ඩ වටිනාකම)</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -72,7 +72,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="p-6 text-center text-slate-500">No account ledger transactions found for this farmer.</td>
+                            <td colspan="5" class="p-6 text-center text-slate-500">මෙම ගොවියා සඳහා ගිණුම් ගනුදෙනු කිසිවක් නොමැත.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -83,20 +83,20 @@
     <!-- Batches Supplied Table -->
     <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
         <div class="p-4 border-b border-slate-200 bg-slate-50">
-            <h2 class="text-base font-bold text-slate-800">Recent Stock Batches Supplied</h2>
+            <h2 class="text-base font-bold text-slate-800">සපයන ලද මෑත කාලීන තොග (Batches)</h2>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                     <tr>
                         <th class="p-3">Batch ID</th>
-                        <th class="p-3">Product</th>
-                        <th class="p-3 text-right">Received</th>
-                        <th class="p-3 text-right">Sold</th>
-                        <th class="p-3 text-right">Damaged/Returned</th>
-                        <th class="p-3 text-right">Remaining Stock</th>
-                        <th class="p-3 text-right">Buying Cost</th>
-                        <th class="p-3 text-right">Selling Price</th>
+                        <th class="p-3">භාණ්ඩය</th>
+                        <th class="p-3 text-right">ලැබුණු</th>
+                        <th class="p-3 text-right">විකුණු</th>
+                        <th class="p-3 text-right">හානි/ආපසු</th>
+                        <th class="p-3 text-right">ඉතිරි තොගය</th>
+                        <th class="p-3 text-right">ගැනුම් මිල</th>
+                        <th class="p-3 text-right">විකුණුම් මිල</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -113,7 +113,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="p-6 text-center text-slate-500">No stock batches supplied yet.</td>
+                            <td colspan="8" class="p-6 text-center text-slate-500">තවමත් තොග සපයා නොමැත.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -126,42 +126,42 @@
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-start border-b pb-3">
-                    <h2 class="text-lg font-bold text-slate-900">Record Payment to {{ $farmer->name }}</h2>
+                    <h2 class="text-lg font-bold text-slate-900">{{ $farmer->name }} හට ගෙවීම සටහන් කරන්න</h2>
                     <button wire:click="closePaymentModal" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
                 <form wire:submit.prevent="submitPayment" class="space-y-3">
                     <div class="rounded-lg bg-slate-50 p-3 text-xs flex justify-between">
-                        <span class="text-slate-600">Current Outstanding:</span>
+                        <span class="text-slate-600">වත්මන් ශේෂය:</span>
                         <span class="font-bold text-rose-700">Rs {{ number_format($farmer->balance, 2) }}</span>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Payment Amount (Rs) *</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවන මුදල (Rs) *</label>
                         <input type="number" step="0.01" min="1" wire:model="paymentAmount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('paymentAmount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Method *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ ක්‍රමය *</label>
                             <select wire:model="paymentMethod" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
-                                <option value="cash">Cash</option>
-                                <option value="bank">Bank Transfer</option>
-                                <option value="cheque">Cheque</option>
-                                <option value="other">Other</option>
+                                <option value="cash">මුදල් (Cash)</option>
+                                <option value="bank">බැංකු (Bank)</option>
+                                <option value="cheque">චෙක්පත් (Cheque)</option>
+                                <option value="other">වෙනත්</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Reference / Cheque #</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Reference / චෙක්පත් #</label>
                             <input type="text" wire:model="paymentReference" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Notes / Description</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">සටහන් / විස්තර</label>
                         <input type="text" wire:model="paymentNotes" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t">
-                        <button type="button" wire:click="closePaymentModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                        <button type="button" wire:click="closePaymentModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
                         <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                            Confirm & Record Payment
+                            තහවුරු කර ගෙවීම සුරකින්න
                         </button>
                     </div>
                 </form>

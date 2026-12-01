@@ -1,11 +1,11 @@
 <div class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Farmer Payments</h1>
-            <p class="text-sm text-slate-500">Record settlements paid to growers for delivered agricultural produce</p>
+            <h1 class="text-2xl font-bold text-slate-800">ගොවි ගෙවීම් (Farmer Payments)</h1>
+            <p class="text-sm text-slate-500">ගොවීන්ට සිදු කළ ගෙවීම් සටහන් කිරීම සහ පරීක්ෂා කිරීම</p>
         </div>
         <button wire:click="openModal()" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">
-            + Record Farmer Payment
+            + ගොවි ගෙවීමක් සටහන් කරන්න
         </button>
     </div>
 
@@ -18,12 +18,12 @@
     <!-- Filters -->
     <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center">
         <div class="flex-1 min-w-[200px]">
-            <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by farmer name..."
+            <input type="text" wire:model.live.debounce.300ms="search" placeholder="ගොවියාගේ නමින් සොයන්න..."
                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
         </div>
         <div>
             <select wire:model.live="selectedFarmerId" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                <option value="">All Farmers</option>
+                <option value="">සියලුම ගොවීන්</option>
                 @foreach($allFarmers as $f)
                     <option value="{{ $f->id }}">{{ $f->name }}</option>
                 @endforeach
@@ -35,16 +35,16 @@
     <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                     <tr>
-                        <th class="p-3">Payment ID</th>
-                        <th class="p-3">Date</th>
-                        <th class="p-3">Farmer</th>
-                        <th class="p-3">Method</th>
+                        <th class="p-3">ගෙවීම් ID</th>
+                        <th class="p-3">දිනය</th>
+                        <th class="p-3">ගොවියා</th>
+                        <th class="p-3">ක්‍රමය</th>
                         <th class="p-3">Reference #</th>
-                        <th class="p-3">Notes</th>
-                        <th class="p-3 text-right">Amount Paid</th>
-                        <th class="p-3 text-right">Actions</th>
+                        <th class="p-3">සටහන්</th>
+                        <th class="p-3 text-right">ගෙවූ මුදල</th>
+                        <th class="p-3 text-right">ක්‍රියා</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -63,13 +63,13 @@
                             <td class="p-3 text-right font-bold text-slate-900">Rs {{ number_format((float)$p->amount, 2) }}</td>
                             <td class="p-3 text-right">
                                 <a href="{{ route('farmers.show', $p->farmer_id) }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
-                                    View Ledger
+                                    ගිණුම බලන්න
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="p-6 text-center text-slate-500">No payment records found.</td>
+                            <td colspan="8" class="p-6 text-center text-slate-500">ගෙවීම් වාර්තා හමු නොවීය.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -85,48 +85,48 @@
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-start border-b pb-3">
-                    <h2 class="text-lg font-bold text-slate-900">Record Farmer Payment</h2>
+                    <h2 class="text-lg font-bold text-slate-900">ගොවි ගෙවීම සටහන් කරන්න</h2>
                     <button wire:click="closeModal" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
                 <form wire:submit.prevent="savePayment" class="space-y-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Select Farmer *</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ගොවියා තෝරන්න *</label>
                         <select wire:model.live="farmer_id" wire:change="onFarmerChange" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
-                            <option value="">-- Choose Farmer --</option>
+                            <option value="">-- ගොවියා තෝරන්න --</option>
                             @foreach($allFarmers as $f)
-                                <option value="{{ $f->id }}">{{ $f->name }} (Payable: Rs {{ number_format($f->balance, 2) }})</option>
+                                <option value="{{ $f->id }}">{{ $f->name }} (ශේෂය: Rs {{ number_format($f->balance, 2) }})</option>
                             @endforeach
                         </select>
                         @error('farmer_id') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Amount to Pay (Rs) *</label>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවන මුදල (Rs) *</label>
                         <input type="number" step="0.01" min="1" wire:model="amount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('amount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Payment Method *</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ ක්‍රමය *</label>
                             <select wire:model="method" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
-                                <option value="cash">Cash</option>
-                                <option value="bank">Bank Transfer</option>
-                                <option value="cheque">Cheque</option>
-                                <option value="other">Other</option>
+                                <option value="cash">මුදල් (Cash)</option>
+                                <option value="bank">බැංකු (Bank)</option>
+                                <option value="cheque">චෙක්පත් (Cheque)</option>
+                                <option value="other">වෙනත්</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-slate-700 mb-1">Reference / Cheque #</label>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Reference / චෙක්පත් #</label>
                             <input type="text" wire:model="reference" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Notes</label>
-                        <input type="text" wire:model="notes" placeholder="e.g. Harvest settlement for Batch #4" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        <label class="block text-xs font-medium text-slate-700 mb-1">සටහන් (Notes)</label>
+                        <input type="text" wire:model="notes" placeholder="උදා: Batch #4 සඳහා ගෙවීම" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t">
-                        <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                        <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
                         <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                            Save Payment
+                            ගෙවීම සුරකින්න
                         </button>
                     </div>
                 </form>

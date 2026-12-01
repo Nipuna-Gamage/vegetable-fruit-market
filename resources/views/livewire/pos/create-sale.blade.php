@@ -3,11 +3,11 @@
     <section class="space-y-4 xl:col-span-2">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
-                <h1 class="text-2xl font-bold text-slate-800">Point of Sale (POS)</h1>
-                <p class="text-sm text-slate-500">Manual batch selection: click the exact farmer batch for each item line.</p>
+                <h1 class="text-2xl font-bold text-slate-800">බිල්පත් දැමීම (POS)</h1>
+                <p class="text-sm text-slate-500">එක් එක් අයිතමය සඳහා නිවැරදි ගොවියාගේ Batch එක තෝරන්න.</p>
             </div>
             <a href="{{ route('sales.index') }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
-                View Past Invoices
+                පෙර බිල්පත් බලන්න
             </a>
         </div>
 
@@ -20,7 +20,7 @@
         <div class="relative">
             <input wire:model.live.debounce.250ms="search"
                    class="w-full rounded-xl border border-slate-300 bg-white p-3.5 pl-10 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
-                   placeholder="Search product by name or SKU...">
+                   placeholder="භාණ්ඩයේ නම හෝ SKU අනුව සොයන්න...">
             <span class="absolute left-3.5 top-3.5 text-slate-400">🔍</span>
         </div>
 
@@ -32,7 +32,7 @@
                 <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200">
                     <div class="flex justify-between items-center mb-2">
                         <h2 class="font-bold text-slate-800">{{ $product->name }} <span class="text-xs text-slate-400 font-normal">({{ $product->unit->symbol ?? '' }})</span></h2>
-                        <span class="text-xs text-slate-500">{{ $availableBatches->count() }} batches available</span>
+                        <span class="text-xs text-slate-500">Batch {{ $availableBatches->count() }} ක් ඇත</span>
                     </div>
 
                     @if($availableBatches->count() > 0)
@@ -45,19 +45,19 @@
                                         <span class="font-mono text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{{ $batch->id }}</span>
                                     </div>
                                     <div class="mt-1 flex justify-between items-center text-xs">
-                                        <span class="text-slate-500">Stock: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
+                                        <span class="text-slate-500">තොගය: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
                                         <span class="font-bold text-emerald-700">Rs {{ number_format((float)$batch->selling_price, 2) }}</span>
                                     </div>
                                 </button>
                             @endforeach
                         </div>
                     @else
-                        <p class="text-xs text-slate-400 italic">No batches currently in stock for this product.</p>
+                        <p class="text-xs text-slate-400 italic">මෙම භාණ්ඩය සඳහා දැනට තොග නොමැත.</p>
                     @endif
                 </div>
             @empty
                 <div class="rounded-xl bg-white p-8 text-center text-slate-500 border border-slate-200">
-                    No products found matching "{{ $search }}".
+                    "{{ $search }}" සඳහා භාණ්ඩ කිසිවක් හමු නොවීය.
                 </div>
             @endforelse
         </div>
@@ -66,9 +66,9 @@
     <!-- Right: Current Cart / Invoice -->
     <aside class="h-fit rounded-xl bg-white p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-            <h2 class="text-lg font-bold text-slate-900">Current Invoice</h2>
+            <h2 class="text-lg font-bold text-slate-900">වත්මන් බිල්පත</h2>
             <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                {{ count($cart) }} Lines
+                අයිතම {{ count($cart) }}
             </span>
         </div>
 
@@ -93,25 +93,25 @@
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div>
-                            <label class="text-[10px] text-slate-500 block mb-0.5">Quantity (max {{ $line['available'] }})</label>
+                            <label class="text-[10px] text-slate-500 block mb-0.5">ප්‍රමාණය (උපරිම {{ $line['available'] }})</label>
                             <input type="number" min="0.001" max="{{ $line['available'] }}" step="0.001"
                                    wire:model.live.debounce.300ms="cart.{{ $key }}.quantity"
                                    class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
                         </div>
                         <div>
-                            <label class="text-[10px] text-slate-500 block mb-0.5">Price (Rs)</label>
+                            <label class="text-[10px] text-slate-500 block mb-0.5">මිල (Rs)</label>
                             <input type="number" min="0.01" step="0.01"
                                    wire:model.live.debounce.300ms="cart.{{ $key }}.unit_price"
                                    class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
                         </div>
                     </div>
                     <div class="text-right text-xs font-bold text-slate-800 pt-1 border-t border-slate-200/60">
-                        Line Total: Rs {{ number_format((float)$line['quantity'] * (float)$line['unit_price'], 2) }}
+                        එකතුව: Rs {{ number_format((float)$line['quantity'] * (float)$line['unit_price'], 2) }}
                     </div>
                 </div>
             @empty
                 <div class="text-center py-6 text-slate-400 text-xs">
-                    Cart is empty. Click an available farmer batch to add items.
+                    බිල්පත හිස්ය. අයිතම එක් කිරීමට ගොවි Batch එකක් මත ක්ලික් කරන්න.
                 </div>
             @endforelse
         </div>
@@ -119,33 +119,33 @@
         <!-- Summary & Checkout Controls -->
         <div class="border-t border-slate-200 pt-3 space-y-2.5">
             <div class="flex justify-between text-xs text-slate-600">
-                <span>Subtotal:</span>
+                <span>උප එකතුව (Subtotal):</span>
                 <span class="font-medium">Rs {{ number_format($this->subtotal, 2) }}</span>
             </div>
             <div class="flex justify-between items-center text-xs">
-                <span class="text-slate-600">Discount (Rs):</span>
+                <span class="text-slate-600">වට්ටම (Rs):</span>
                 <input type="number" min="0" step="0.01" wire:model.live.debounce.300ms="discount"
                        class="w-28 rounded border border-slate-300 p-1 text-right text-xs focus:border-emerald-500 focus:outline-none">
             </div>
             @error('discount') <p class="text-xs text-rose-600 text-right">{{ $message }}</p> @enderror
 
             <div class="flex justify-between items-center text-base font-bold text-slate-900 border-t border-slate-200 pt-2">
-                <span>Total Amount:</span>
+                <span>මුළු මුදල:</span>
                 <span class="text-emerald-700 text-lg">Rs {{ number_format($this->total, 2) }}</span>
             </div>
 
             <div class="grid grid-cols-2 gap-2 text-xs pt-1">
                 <div>
-                    <label class="block text-[11px] text-slate-600 mb-1">Payment Method</label>
+                    <label class="block text-[11px] text-slate-600 mb-1">ගෙවීමේ ක්‍රමය</label>
                     <select wire:model="paymentMethod" class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
-                        <option value="cash">Cash</option>
-                        <option value="card">Card</option>
-                        <option value="bank">Bank</option>
-                        <option value="other">Other</option>
+                        <option value="cash">මුදල් (Cash)</option>
+                        <option value="card">කාඩ් (Card)</option>
+                        <option value="bank">බැංකු (Bank)</option>
+                        <option value="other">වෙනත්</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-[11px] text-slate-600 mb-1">Cash Received (Rs)</label>
+                    <label class="block text-[11px] text-slate-600 mb-1">ලැබුණු මුදල (Rs)</label>
                     <input type="number" min="0" step="0.01" wire:model.live="paidAmount"
                            class="w-full rounded border border-slate-300 p-1.5 text-xs focus:border-emerald-500 focus:outline-none">
                 </div>
@@ -153,7 +153,7 @@
 
             @if($this->changeAmount > 0)
                 <div class="flex justify-between text-xs bg-emerald-50 p-2 rounded border border-emerald-200 text-emerald-800 font-bold">
-                    <span>Change Due:</span>
+                    <span>ඉතිරි මුදල (Change):</span>
                     <span>Rs {{ number_format($this->changeAmount, 2) }}</span>
                 </div>
             @endif
@@ -161,8 +161,8 @@
             <button wire:click="checkout" wire:loading.attr="disabled"
                     @disabled(count($cart) === 0)
                     class="w-full rounded-lg bg-emerald-700 hover:bg-emerald-600 py-3 font-bold text-white shadow-md transition disabled:opacity-40">
-                <span wire:loading.remove>Complete Checkout (F12)</span>
-                <span wire:loading>Processing Stock Lock...</span>
+                <span wire:loading.remove>බිල්පත සම්පූර්ණ කරන්න (F12)</span>
+                <span wire:loading>සකසමින් පවතී...</span>
             </button>
         </div>
     </aside>
@@ -194,21 +194,21 @@
                 </div>
 
                 <div class="space-y-1 text-xs text-right">
-                    <div class="flex justify-between text-slate-500"><span>Subtotal:</span><span>Rs {{ number_format((float)$lastCompletedSale->subtotal, 2) }}</span></div>
+                    <div class="flex justify-between text-slate-500"><span>උප එකතුව:</span><span>Rs {{ number_format((float)$lastCompletedSale->subtotal, 2) }}</span></div>
                     @if((float)$lastCompletedSale->discount > 0)
-                        <div class="flex justify-between text-rose-600"><span>Discount:</span><span>- Rs {{ number_format((float)$lastCompletedSale->discount, 2) }}</span></div>
+                        <div class="flex justify-between text-rose-600"><span>වට්ටම:</span><span>- Rs {{ number_format((float)$lastCompletedSale->discount, 2) }}</span></div>
                     @endif
                     <div class="flex justify-between font-bold text-sm text-slate-900 border-t pt-1">
-                        <span>Total Paid:</span><span>Rs {{ number_format((float)$lastCompletedSale->paid_amount, 2) }}</span>
+                        <span>ගෙවූ මුළු මුදල:</span><span>Rs {{ number_format((float)$lastCompletedSale->paid_amount, 2) }}</span>
                     </div>
                 </div>
 
                 <div class="flex gap-2 pt-2">
                     <button onclick="window.print()" class="flex-1 rounded-lg bg-slate-100 hover:bg-slate-200 py-2 text-xs font-semibold text-slate-700">
-                        Print Receipt
+                        මුද්‍රණය (Print)
                     </button>
                     <button wire:click="closeReceiptModal" class="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2 text-xs font-semibold text-white">
-                        New Sale
+                        නව බිල්පතක්
                     </button>
                 </div>
             </div>

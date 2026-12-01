@@ -1,15 +1,15 @@
 <div class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">Stock Receiving (GRN) History</h1>
-            <p class="text-sm text-slate-500">History of goods received from farmers and resulting inventory batches</p>
+            <h1 class="text-2xl font-bold text-slate-800">තොග ලබාගැනීම් ඉතිහාසය (GRN)</h1>
+            <p class="text-sm text-slate-500">ගොවීන්ගෙන් ලබාගත් තොග සහ Batch වාර්තා</p>
         </div>
         <div class="flex gap-2">
             <a href="{{ route('stock.adjustments') }}" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 font-semibold text-slate-700 shadow-sm transition">
-                Stock Adjustments (Damage / Returns)
+                තොග ගැලපීම් (හානි / ආපසු)
             </a>
             <a href="{{ route('stock.receivings.create') }}" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">
-                + New Goods Receiving Note
+                + නව තොග ලබාගැනීමක් (GRN)
             </a>
         </div>
     </div>
@@ -21,21 +21,21 @@
     @endif
 
     <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200">
-        <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search by GRN reference or notes..."
+        <input type="text" wire:model.live.debounce.300ms="search" placeholder="GRN අංකය හෝ සටහන් මගින් සොයන්න..."
                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
     </div>
 
     <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
-                <thead class="bg-slate-50 border-b text-xs font-semibold uppercase text-slate-500">
+                <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                     <tr>
                         <th class="p-3">Reference #</th>
-                        <th class="p-3">Arrival Date</th>
+                        <th class="p-3">ලැබුණු දිනය</th>
                         <th class="p-3">Batches</th>
-                        <th class="p-3">Notes</th>
-                        <th class="p-3 text-right">Total Cost Value</th>
-                        <th class="p-3 text-right">Actions</th>
+                        <th class="p-3">සටහන්</th>
+                        <th class="p-3 text-right">මුළු ගැනුම් වටිනාකම</th>
+                        <th class="p-3 text-right">ක්‍රියා</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -51,13 +51,13 @@
                             <td class="p-3 text-right font-bold text-slate-900">Rs {{ number_format($costVal, 2) }}</td>
                             <td class="p-3 text-right">
                                 <button wire:click="viewDetails({{ $grn->id }})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
-                                    View Batches
+                                    Batches බලන්න
                                 </button>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="p-6 text-center text-slate-500">No goods receiving notes recorded yet.</td>
+                            <td colspan="6" class="p-6 text-center text-slate-500">තොග ලබාගැනීම් වාර්තා නොමැත.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -75,7 +75,7 @@
                 <div class="flex justify-between items-start border-b pb-3">
                     <div>
                         <h2 class="text-xl font-bold text-slate-900">GRN: {{ $selectedGrn->reference_no }}</h2>
-                        <p class="text-xs text-slate-500">Received {{ $selectedGrn->received_at->format('M d, Y h:i A') }} · {{ $selectedGrn->notes }}</p>
+                        <p class="text-xs text-slate-500">ලැබුණු දිනය: {{ $selectedGrn->received_at->format('M d, Y h:i A') }} · {{ $selectedGrn->notes }}</p>
                     </div>
                     <button wire:click="closeModal" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
@@ -85,13 +85,13 @@
                         <thead class="bg-slate-50 border-b text-slate-500">
                             <tr>
                                 <th class="p-2">Batch ID</th>
-                                <th class="p-2">Farmer</th>
-                                <th class="p-2">Product</th>
-                                <th class="p-2 text-right">Qty Received</th>
-                                <th class="p-2 text-right">Qty Sold</th>
-                                <th class="p-2 text-right">Available</th>
-                                <th class="p-2 text-right">Buying Cost</th>
-                                <th class="p-2 text-right">Selling Price</th>
+                                <th class="p-2">ගොවියා</th>
+                                <th class="p-2">භාණ්ඩය</th>
+                                <th class="p-2 text-right">ලැබුණු</th>
+                                <th class="p-2 text-right">විකුණු</th>
+                                <th class="p-2 text-right">ඉතිරි</th>
+                                <th class="p-2 text-right">ගැනුම් මිල</th>
+                                <th class="p-2 text-right">විකුණුම් මිල</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
@@ -113,7 +113,7 @@
 
                 <div class="flex justify-end pt-3 border-t">
                     <button wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                        Close
+                        වසන්න
                     </button>
                 </div>
             </div>
