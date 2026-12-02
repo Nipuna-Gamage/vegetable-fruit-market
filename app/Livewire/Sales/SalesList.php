@@ -14,6 +14,7 @@ class SalesList extends Component
 
     public string $search = '';
     public string $status = 'all';
+    public string $paymentFilter = 'all';
     public string $fromDate = '';
     public string $toDate = '';
 
@@ -83,15 +84,23 @@ class SalesList extends Component
 
     public function render()
     {
-        $query = Sale::with(['items', 'payments', 'creator'])
+        $query = Sale::with(['items', 'payments', 'creator', 'customer'])
             ->latest('sold_at');
 
         if ($this->search) {
-            $query->where('invoice_no', 'like', '%' . trim($this->search) . '%');
+            $term = '%' . trim($this->search) . '%';
+            $query->where(fn ($q) => $q->where('invoice_no', 'like', $term)
+                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', $term)));
         }
 
         if ($this->status !== 'all') {
             $query->where('status', $this->status);
+        }
+
+        if ($this->paymentFilter === 'credit') {
+            $query->where('status', 'completed')->where('balance_amount', '>', 0);
+        } elseif ($this->paymentFilter === 'paid') {
+            $query->where('balance_amount', '<=', 0);
         }
 
         if ($this->fromDate) {

@@ -19,7 +19,7 @@
     </div>
 
     <!-- Quick Stats Cards -->
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">අද විකුණුම්</p>
             <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($todaySales, 2) }}</p>
@@ -38,11 +38,17 @@
             <p class="text-xs text-slate-400 mt-1">දෛනික මෙහෙයුම් වියදම්</p>
         </div>
 
-        <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium text-slate-500">ගොවීන්ට ගෙවිය යුතු මුදල</p>
+        <a href="{{ route('credits.index', ['tab' => 'receivables']) }}" class="block rounded-xl bg-white p-5 shadow-sm border border-rose-200 hover:border-rose-400 transition">
+            <p class="text-xs font-medium text-slate-500">ලැබිය යුතු ණය (ණයට දුන්)</p>
+            <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ \App\Support\Decimal::format($totalCustomerReceivable, 2) }}</p>
+            <p class="text-xs text-slate-400 mt-1">ණය ඇති ගැනුම්කරුවන් {{ $creditCustomersCount }}</p>
+        </a>
+
+        <a href="{{ route('credits.index', ['tab' => 'payables']) }}" class="block rounded-xl bg-white p-5 shadow-sm border border-amber-200 hover:border-amber-400 transition">
+            <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ණය (ණයට ගත්)</p>
             <p class="mt-2 text-2xl font-bold text-amber-700">Rs {{ \App\Support\Decimal::format($totalFarmerBalance, 2) }}</p>
             <p class="text-xs text-slate-400 mt-1">සක්‍රීය ගොවීන් {{ $activeFarmersCount }}</p>
-        </div>
+        </a>
     </div>
 
     <!-- Main Dashboard Grid -->

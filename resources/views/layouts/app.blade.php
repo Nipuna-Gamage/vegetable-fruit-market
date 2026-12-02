@@ -106,6 +106,13 @@
                 </div>
                 @endcanany
 
+                @canany(['view customers', 'manage customers', 'manage farmers', 'manage farmer payments', 'manage pos'])
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('credits.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('credits.index') }}">
+                    <span>📋</span> ණය පොත (ණයට ගත් / දුන්)
+                </a>
+                @endcanany
+
                 @can('view customers')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('customers.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('customers.index') }}">

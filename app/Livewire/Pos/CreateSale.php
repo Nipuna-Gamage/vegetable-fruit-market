@@ -29,6 +29,10 @@ class CreateSale extends Component
     public function mount(): void
     {
         abort_unless(Auth::user()?->can('manage pos'), 403, 'Unauthorized to access POS.');
+        if (request()->query('mode') === 'credit') {
+            $this->paymentMethod = 'credit';
+            $this->paidAmount = '0.00';
+        }
     }
 
     public function addBatch(int $batchId): void
@@ -73,8 +77,21 @@ class CreateSale extends Component
         $this->updatePaidAmount();
     }
 
+    public function updatedPaymentMethod(string $value): void
+    {
+        if ($value === 'credit') {
+            $this->paidAmount = '0.00';
+        } elseif (Decimal::eq(is_numeric($this->paidAmount) ? $this->paidAmount : '0', '0.00', 2) && Decimal::gt($this->total, '0.00', 2)) {
+            $this->paidAmount = $this->total;
+        }
+    }
+
     public function updatePaidAmount(): void
     {
+        if ($this->paymentMethod === 'credit') {
+            $this->paidAmount = '0.00';
+            return;
+        }
         $this->paidAmount = $this->total;
     }
 
@@ -103,6 +120,20 @@ class CreateSale extends Component
         return Decimal::max('0.00', Decimal::sub($paid, $this->total, 2), 2);
     }
 
+    public function getCreditDueProperty(): string
+    {
+        $paid = is_numeric($this->paidAmount) ? Decimal::money($this->paidAmount) : '0.00';
+        return Decimal::max('0.00', Decimal::sub($this->total, $paid, 2), 2);
+    }
+
+    public function getSelectedCustomerProperty(): ?Customer
+    {
+        if (!$this->customerId) {
+            return null;
+        }
+        return Customer::with('ledgerEntries')->find($this->customerId);
+    }
+
     public function closeReceiptModal(): void
     {
         $this->showReceiptModal = false;
@@ -122,17 +153,13 @@ class CreateSale extends Component
             'customerId' => 'nullable|exists:customers,id',
             'discount' => 'required|numeric|min:0',
             'paidAmount' => 'required|numeric|min:0',
-            'paymentMethod' => 'required|in:cash,card,bank,other',
+            'paymentMethod' => 'required|in:cash,card,bank,credit,other',
         ]);
 
         $discountDec = Decimal::money($this->discount);
-        if (Decimal::gt($discountDec, $this->subtotal, 2)) {
-            $this->addError('discount', 'Discount cannot exceed invoice subtotal.');
-            return;
-        }
-
         $canOverridePrice = Auth::user()->can('override pos price');
         $items = [];
+        $serverSubtotal = Decimal::zero(2);
 
         foreach ($this->cart as $line) {
             $batch = StockReceivingItem::find($line['batch_id']);
@@ -142,17 +169,32 @@ class CreateSale extends Component
                 return;
             }
 
+            $effectivePrice = $canOverridePrice
+                ? Decimal::money($line['unit_price'])
+                : Decimal::money($batch->selling_price);
+
+            $serverSubtotal = Decimal::add($serverSubtotal, Decimal::mul($qtyDec, $effectivePrice, 2), 2);
             $items[] = [
                 'batch_id' => $line['batch_id'],
                 'quantity' => $qtyDec,
-                'unit_price' => $canOverridePrice
-                    ? Decimal::money($line['unit_price'])
-                    : Decimal::money($batch->selling_price),
+                'unit_price' => $effectivePrice,
             ];
         }
 
+        if (Decimal::gt($discountDec, $serverSubtotal, 2)) {
+            $this->addError('discount', 'Discount cannot exceed invoice subtotal.');
+            return;
+        }
+
+        $serverTotal = Decimal::max('0.00', Decimal::sub($serverSubtotal, $discountDec, 2), 2);
         $tendered = Decimal::money($this->paidAmount);
-        $actualPaid = Decimal::min($tendered, $this->total, 2);
+        $actualPaid = Decimal::min($tendered, $serverTotal, 2);
+        $actualBalance = Decimal::sub($serverTotal, $actualPaid, 2);
+
+        if ((Decimal::gt($actualBalance, '0.00', 2) || $this->paymentMethod === 'credit') && !$this->customerId) {
+            $this->addError('customerId', 'ණයට විකිණීම සඳහා ගැනුම්කරුවෙකු තෝරා ගත යුතුය.');
+            return;
+        }
 
         try {
             $sale = $salesService->checkout([
@@ -172,6 +214,7 @@ class CreateSale extends Component
             $this->showReceiptModal = true;
             session()->flash('success', 'Sale completed: ' . $sale->invoice_no);
             $this->reset(['cart', 'customerId', 'paymentReference']);
+            $this->paymentMethod = 'cash';
             $this->discount = '0.00';
             $this->paidAmount = '0.00';
         } catch (\Exception $e) {

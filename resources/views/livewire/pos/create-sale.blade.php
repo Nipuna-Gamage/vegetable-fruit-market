@@ -120,13 +120,23 @@
         <!-- Summary & Checkout Controls -->
         <div class="border-t border-slate-200 pt-3 space-y-2.5">
             <div>
-                <label class="block text-xs text-slate-600 mb-1">ගැනුම්කරු (විකල්ප / Optional)</label>
-                <select wire:model="customerId" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
+                <label class="block text-xs text-slate-600 mb-1">ගැනුම්කරු {{ $paymentMethod === 'credit' || \App\Support\Decimal::gt($this->creditDue, '0.00', 2) ? '(ණයට දීම සඳහා අත්‍යවශ්‍යයි *)' : '(විකල්ප / Optional)' }}</label>
+                <select wire:model.live="customerId" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                     <option value="">සාමාන්‍ය පාරිභෝගිකයා (Walk-in)</option>
                     @foreach($customers as $c)
                         <option value="{{ $c->id }}">{{ $c->name }}{{ $c->phone ? ' (' . $c->phone . ')' : '' }}</option>
                     @endforeach
                 </select>
+                @if($this->selectedCustomer)
+                    @php
+                        $custBal = $this->selectedCustomer->balance;
+                        $custLimit = \App\Support\Decimal::money($this->selectedCustomer->credit_limit);
+                    @endphp
+                    <div class="mt-1.5 rounded bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] flex justify-between items-center text-slate-600">
+                        <span>පවතින ණය: <strong class="{{ \App\Support\Decimal::gt($custBal, '0.00', 2) ? 'text-rose-600' : 'text-emerald-700' }}">Rs {{ \App\Support\Decimal::format($custBal, 2) }}</strong></span>
+                        <span>සීමාව: <strong>{{ \App\Support\Decimal::gt($custLimit, '0.00', 2) ? 'Rs ' . \App\Support\Decimal::format($custLimit, 2) : 'සීමා නැත' }}</strong></span>
+                    </div>
+                @endif
                 @error('customerId') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
             </div>
             <div class="flex justify-between text-xs text-slate-600">
@@ -148,10 +158,11 @@
             <div class="grid grid-cols-2 gap-2 text-xs pt-1">
                 <div>
                     <label class="block text-xs text-slate-600 mb-1">ගෙවීමේ ක්‍රමය</label>
-                    <select wire:model="paymentMethod" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
+                    <select wire:model.live="paymentMethod" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                         <option value="cash">මුදල් (Cash)</option>
                         <option value="card">කාඩ් (Card)</option>
                         <option value="bank">බැංකු (Bank)</option>
+                        <option value="credit">ණයට (Credit Sale)</option>
                         <option value="other">වෙනත්</option>
                     </select>
                 </div>
@@ -169,6 +180,13 @@
                 </div>
             @endif
 
+            @if(\App\Support\Decimal::gt($this->creditDue, '0.00', 2))
+                <div class="flex justify-between text-xs bg-amber-50 p-2 rounded border border-amber-300 text-amber-900 font-bold">
+                    <span>ණයට දෙන මුදල (Credit Due):</span>
+                    <span>Rs {{ \App\Support\Decimal::format($this->creditDue, 2) }}</span>
+                </div>
+            @endif
+
             <button wire:click="checkout" wire:loading.attr="disabled"
                     @disabled(count($cart) === 0)
                     class="w-full rounded-lg bg-emerald-700 hover:bg-emerald-600 py-3 font-bold text-white shadow-md transition disabled:opacity-40">
@@ -181,10 +199,13 @@
     <!-- Receipt Modal -->
     @if($showReceiptModal && $lastCompletedSale)
         @php
-            $paymentMethodLabel = match($lastCompletedSale->payments->first()?->method ?? 'cash') {
-                'cash' => 'මුදල් (Cash)',
-                'card' => 'කාඩ් (Card)',
-                'bank' => 'බැංකු (Bank)',
+            $firstMethod = $lastCompletedSale->payments->first()?->method;
+            $paymentMethodLabel = match(true) {
+                $firstMethod === null && \App\Support\Decimal::gt($lastCompletedSale->balance_amount, '0.00', 2) => 'ණයට (Credit Sale)',
+                $firstMethod === 'cash' => 'මුදල් (Cash)',
+                $firstMethod === 'card' => 'කාඩ් (Card)',
+                $firstMethod === 'bank' => 'බැංකු (Bank)',
+                $firstMethod === 'credit' => 'ණයට (Credit Sale)',
                 default => 'වෙනත් (Other)',
             };
             $tenderedDisplay = \App\Support\Decimal::gt($lastTenderedAmount, '0.00', 2) ? $lastTenderedAmount : $lastCompletedSale->paid_amount;

@@ -20,9 +20,15 @@
         </div>
     @endif
 
-    <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200">
+    <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-3 items-center">
         <input type="text" wire:model.live.debounce.300ms="search" placeholder="GRN අංකය හෝ සටහන් මගින් සොයන්න..."
-               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+               class="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+        <select wire:model.live="purchaseType" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+            <option value="all">සියලුම GRN (All)</option>
+            <option value="credit">ණයට ගත් (On Credit)</option>
+            <option value="partial">අර්ධ ගෙවූ (Partial)</option>
+            <option value="paid">සම්පූර්ණ ගෙවූ (Paid)</option>
+        </select>
     </div>
 
     <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
@@ -33,22 +39,46 @@
                         <th class="p-3">Reference #</th>
                         <th class="p-3">ලැබුණු දිනය</th>
                         <th class="p-3">Batches</th>
+                        <th class="p-3">ගනුදෙනු ක්‍රමය</th>
                         <th class="p-3">සටහන්</th>
                         <th class="p-3 text-right">මුළු ගැනුම් වටිනාකම</th>
+                        <th class="p-3 text-right">ගෙවූ / ණය</th>
                         <th class="p-3 text-right">ක්‍රියා</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($receivings as $grn)
                         @php
-                            $costVal = \App\Support\Decimal::sum($grn->items->map(fn ($i) => \App\Support\Decimal::mul($i->quantity_received, $i->buying_price, 2)), 2);
+                            $costVal = \App\Support\Decimal::gt($grn->total_cost ?? '0', '0.00', 2)
+                                ? $grn->total_cost
+                                : \App\Support\Decimal::sum($grn->items->map(fn ($i) => \App\Support\Decimal::mul($i->quantity_received, $i->buying_price, 2)), 2);
+                            $paidVal = \App\Support\Decimal::money($grn->paid_amount ?? '0');
+                            $balVal = \App\Support\Decimal::gt($grn->total_cost ?? '0', '0.00', 2)
+                                ? $grn->balance_amount
+                                : $costVal;
+                            $pType = $grn->purchase_type ?? 'credit';
                         @endphp
                         <tr class="hover:bg-slate-50">
                             <td class="p-3 font-semibold text-slate-900 font-mono">{{ $grn->reference_no }}</td>
                             <td class="p-3 text-slate-600">{{ $grn->received_at->format('M d, Y h:i A') }}</td>
                             <td class="p-3 text-slate-700">{{ $grn->items->count() }} batches</td>
+                            <td class="p-3">
+                                @if($pType === 'paid')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800">මුදල් ගෙවූ</span>
+                                @elseif($pType === 'partial')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">අර්ධ ගෙවූ</span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">ණයට ගත්</span>
+                                @endif
+                            </td>
                             <td class="p-3 text-xs text-slate-500">{{ $grn->notes ?? '-' }}</td>
                             <td class="p-3 text-right font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($costVal, 2) }}</td>
+                            <td class="p-3 text-right text-xs">
+                                <span class="block text-emerald-700">ගෙවූ: Rs {{ \App\Support\Decimal::format($paidVal, 2) }}</span>
+                                @if(\App\Support\Decimal::gt($balVal, '0.00', 2))
+                                    <span class="block font-bold text-amber-700">ණය: Rs {{ \App\Support\Decimal::format($balVal, 2) }}</span>
+                                @endif
+                            </td>
                             <td class="p-3 text-right">
                                 <button wire:click="viewDetails({{ $grn->id }})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
                                     Batches බලන්න
@@ -57,7 +87,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="p-6 text-center text-slate-500">තොග ලබාගැනීම් වාර්තා නොමැත.</td>
+                            <td colspan="8" class="p-6 text-center text-slate-500">තොග ලබාගැනීම් වාර්තා නොමැත.</td>
                         </tr>
                     @endforelse
                 </tbody>

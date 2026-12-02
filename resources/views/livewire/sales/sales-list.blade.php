@@ -29,6 +29,13 @@
                 <option value="voided">අවලංගු (Voided)</option>
             </select>
         </div>
+        <div>
+            <select wire:model.live="paymentFilter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                <option value="all">සියලු ගෙවීම්</option>
+                <option value="credit">ණයට දුන් (Credit Due)</option>
+                <option value="paid">සම්පූර්ණ ගෙවූ (Paid)</option>
+            </select>
+        </div>
         <div class="flex items-center gap-2 text-sm text-slate-600">
             <span>සිට:</span>
             <input type="date" wire:model.live="fromDate" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
@@ -55,10 +62,20 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($sales as $sale)
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="p-3 font-semibold text-slate-900">{{ $sale->invoice_no }}</td>
+                            <td class="p-3">
+                                <span class="font-semibold text-slate-900 block">{{ $sale->invoice_no }}</span>
+                                @if($sale->customer)
+                                    <span class="text-xs text-slate-500">{{ $sale->customer->name }}</span>
+                                @endif
+                            </td>
                             <td class="p-3 text-slate-600">{{ $sale->sold_at->format('M d, Y h:i A') }}</td>
                             <td class="p-3 text-slate-600">අයිතම {{ $sale->items->count() }}</td>
-                            <td class="p-3 font-bold text-slate-900">Rs {{ number_format((float)$sale->total, 2) }}</td>
+                            <td class="p-3">
+                                <span class="font-bold text-slate-900 block">Rs {{ \App\Support\Decimal::format($sale->total, 2) }}</span>
+                                @if($sale->status === 'completed' && \App\Support\Decimal::gt($sale->balance_amount, '0.00', 2))
+                                    <span class="text-xs font-bold text-rose-600">හිඟ (ණය): Rs {{ \App\Support\Decimal::format($sale->balance_amount, 2) }}</span>
+                                @endif
+                            </td>
                             <td class="p-3">
                                 @if($sale->status === 'completed')
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">

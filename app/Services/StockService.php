@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
+use App\Models\FarmerPayment;
 use App\Models\StockAdjustment;
 use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class StockService
 {
+    public function __construct(protected ?TreasuryService $treasury = null) {}
+
     public function receive(array $data, int $userId): StockReceiving
     {
         $actor = User::findOrFail($userId);
@@ -27,16 +30,19 @@ class StockService
             throw ValidationException::withMessages(['items' => 'At least one receiving item is required.']);
         }
 
-        return DB::transaction(function () use ($data, $userId) {
-            $receiving = StockReceiving::create([
-                'reference_no' => $data['reference_no'] ?? ('GRN-' . now()->format('ymd-His')),
-                'received_at' => $data['received_at'] ?? now(),
-                'notes' => $data['notes'] ?? null,
-                'created_by' => $userId,
-            ]);
+        $purchaseType = $data['purchase_type'] ?? 'credit';
+        if (!in_array($purchaseType, ['credit', 'partial', 'paid'], true)) {
+            throw ValidationException::withMessages(['purchase_type' => 'Invalid purchase type selected.']);
+        }
 
-            $farmerIds = collect($data['items'])->pluck('farmer_id')->unique()->sort()->values()->all();
-            Farmer::query()->whereIn('id', $farmerIds)->orderBy('id')->lockForUpdate()->get();
+        $paymentMethod = $data['payment_method'] ?? 'cash';
+        $requestedPaid = Decimal::money($data['paid_amount'] ?? '0');
+        $paymentReference = $data['payment_reference'] ?? null;
+
+        return DB::transaction(function () use ($data, $userId, $actor, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference) {
+            $totalCost = Decimal::zero(2);
+            $costByFarmer = [];
+            $validatedItems = [];
 
             foreach ($data['items'] as $item) {
                 $qty = Decimal::qty($item['quantity_received'] ?? '0');
@@ -47,30 +53,127 @@ class StockService
                     throw ValidationException::withMessages(['items' => 'Quantity and prices must be greater than zero.']);
                 }
 
+                $farmerId = (int) $item['farmer_id'];
+                $lineCost = Decimal::mul($qty, $buyingPrice, 2);
+                $totalCost = Decimal::add($totalCost, $lineCost, 2);
+                $costByFarmer[$farmerId] = Decimal::add($costByFarmer[$farmerId] ?? Decimal::zero(2), $lineCost, 2);
+
+                $validatedItems[] = [
+                    'farmer_id' => $farmerId,
+                    'product_id' => (int) $item['product_id'],
+                    'quantity_received' => $qty,
+                    'buying_price' => $buyingPrice,
+                    'selling_price' => $sellingPrice,
+                    'line_cost' => $lineCost,
+                ];
+            }
+
+            $payNowTotal = Decimal::zero(2);
+            $perFarmerPay = [];
+
+            if ($purchaseType === 'paid') {
+                $payNowTotal = $totalCost;
+                $perFarmerPay = $costByFarmer;
+            } elseif ($purchaseType === 'partial') {
+                if (!Decimal::gt($requestedPaid, '0.00', 2) || Decimal::gte($requestedPaid, $totalCost, 2)) {
+                    throw ValidationException::withMessages([
+                        'paid_amount' => 'Partial payment must be greater than zero and less than total GRN cost.',
+                    ]);
+                }
+                if (count($costByFarmer) > 1) {
+                    throw ValidationException::withMessages([
+                        'purchase_type' => 'අර්ධ ගෙවීම (Partial Payment) එක් ගොවියෙකු සඳහා වූ GRN එකකට පමණක් සීමා වේ. (Partial GRN payment requires single-farmer items.)',
+                    ]);
+                }
+                $onlyFarmerId = (int) array_key_first($costByFarmer);
+                $payNowTotal = $requestedPaid;
+                $perFarmerPay[$onlyFarmerId] = $requestedPaid;
+            }
+
+            if (Decimal::gt($payNowTotal, '0.00', 2) && !$actor->can('manage farmer payments')) {
+                throw new AuthorizationException('Unauthorized to record farmer payments during GRN.');
+            }
+
+            $receiving = StockReceiving::create([
+                'reference_no' => $data['reference_no'] ?? ('GRN-' . now()->format('ymd-His')),
+                'received_at' => $data['received_at'] ?? now(),
+                'notes' => $data['notes'] ?? null,
+                'purchase_type' => $purchaseType,
+                'payment_method' => Decimal::gt($payNowTotal, '0.00', 2) ? $paymentMethod : null,
+                'total_cost' => $totalCost,
+                'paid_amount' => $payNowTotal,
+                'balance_amount' => Decimal::sub($totalCost, $payNowTotal, 2),
+                'created_by' => $userId,
+            ]);
+
+            $farmerIds = array_keys($costByFarmer);
+            sort($farmerIds);
+            $farmersById = Farmer::query()->whereIn('id', $farmerIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            foreach ($validatedItems as $item) {
                 $batch = $receiving->items()->create([
                     'farmer_id' => $item['farmer_id'],
                     'product_id' => $item['product_id'],
-                    'quantity_received' => $qty,
+                    'quantity_received' => $item['quantity_received'],
                     'quantity_sold' => Decimal::zero(3),
                     'quantity_damaged' => Decimal::zero(3),
                     'quantity_returned' => Decimal::zero(3),
-                    'buying_price' => $buyingPrice,
-                    'selling_price' => $sellingPrice,
+                    'buying_price' => $item['buying_price'],
+                    'selling_price' => $item['selling_price'],
                 ]);
 
                 // Credit farmer account for the goods received
-                $totalCredit = Decimal::mul($qty, $buyingPrice, 2);
                 FarmerAccountEntry::create([
                     'farmer_id' => $item['farmer_id'],
                     'entry_type' => 'receiving',
                     'source_type' => StockReceivingItem::class,
                     'source_id' => $batch->id,
                     'debit' => Decimal::zero(2),
-                    'credit' => $totalCredit,
+                    'credit' => $item['line_cost'],
                     'entry_date' => now()->toDateString(),
-                    'description' => "GRN {$receiving->reference_no} Batch #{$batch->id}: {$qty} units @ Rs {$buyingPrice}",
+                    'description' => "GRN {$receiving->reference_no} Batch #{$batch->id}: {$item['quantity_received']} units @ Rs {$item['buying_price']}",
                     'created_by' => $userId,
                 ]);
+            }
+
+            $treasury = $this->treasury ?? app(TreasuryService::class);
+            foreach ($perFarmerPay as $farmerId => $payAmt) {
+                $farmer = $farmersById->get($farmerId);
+                $payment = FarmerPayment::create([
+                    'farmer_id' => $farmerId,
+                    'amount' => $payAmt,
+                    'method' => $paymentMethod,
+                    'is_advance' => false,
+                    'reference' => $paymentReference ?: $receiving->reference_no,
+                    'paid_at' => $receiving->received_at,
+                    'notes' => "GRN {$receiving->reference_no} ({$purchaseType})",
+                    'created_by' => $userId,
+                ]);
+
+                FarmerAccountEntry::create([
+                    'farmer_id' => $farmerId,
+                    'entry_type' => 'payment',
+                    'source_type' => FarmerPayment::class,
+                    'source_id' => $payment->id,
+                    'debit' => $payAmt,
+                    'credit' => Decimal::zero(2),
+                    'entry_date' => now()->toDateString(),
+                    'description' => "GRN {$receiving->reference_no} payment of Rs " . Decimal::format($payAmt, 2) . " via " . strtoupper($paymentMethod),
+                    'created_by' => $userId,
+                ]);
+
+                $treasury->postPaymentMovement(
+                    $paymentMethod,
+                    'out',
+                    'farmer_payment',
+                    $payAmt,
+                    $receiving->received_at,
+                    "GRN {$receiving->reference_no} payment to " . ($farmer?->name ?? "Farmer #{$farmerId}"),
+                    FarmerPayment::class,
+                    $payment->id,
+                    $payment->reference,
+                    $userId
+                );
             }
 
             AuditLog::create([
@@ -78,7 +181,7 @@ class StockService
                 'action' => 'stock.received',
                 'subject_type' => StockReceiving::class,
                 'subject_id' => $receiving->id,
-                'description' => "Stock received with reference {$receiving->reference_no}",
+                'description' => "Stock received ({$purchaseType}) ref {$receiving->reference_no}: Total Rs " . Decimal::format($totalCost, 2) . ", Paid Rs " . Decimal::format($payNowTotal, 2),
                 'created_at' => now(),
             ]);
 

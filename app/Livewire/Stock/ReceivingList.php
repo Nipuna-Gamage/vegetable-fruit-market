@@ -12,6 +12,7 @@ class ReceivingList extends Component
     use WithPagination;
 
     public string $search = '';
+    public string $purchaseType = 'all';
     public ?int $selectedGrnId = null;
     public ?StockReceiving $selectedGrn = null;
     public bool $showDetailsModal = false;
@@ -43,6 +44,10 @@ class ReceivingList extends Component
         if ($this->search) {
             $term = '%' . trim($this->search) . '%';
             $query->where(fn ($q) => $q->where('reference_no', 'like', $term)->orWhere('notes', 'like', $term));
+        }
+
+        if ($this->purchaseType !== 'all') {
+            $query->where('purchase_type', $this->purchaseType);
         }
 
         $receivings = $query->paginate(15);

@@ -11,6 +11,7 @@ use App\Livewire\Farmers\FarmerLedger;
 use App\Livewire\Farmers\FarmerPayments;
 use App\Livewire\Customers\CustomerList;
 use App\Livewire\Customers\CustomerLedger;
+use App\Livewire\Credit\CreditManagement;
 use App\Livewire\Products\ProductList;
 use App\Livewire\Products\CategoriesUnits;
 use App\Livewire\Stock\ReceivingList;
@@ -80,6 +81,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/expenses', ExpenseList::class)
         ->middleware('permission:manage expenses')
         ->name('expenses.index');
+
+    Route::get('/credits', CreditManagement::class)
+        ->middleware('permission:view customers|manage customers|manage farmers|manage farmer payments|manage pos')
+        ->name('credits.index');
 
     Route::get('/cash-book', CashBook::class)
         ->middleware('permission:manage cash book')

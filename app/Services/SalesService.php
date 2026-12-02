@@ -120,6 +120,12 @@ class SalesService
             $balance = Decimal::sub($total, $paid, 2);
 
             $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : null;
+            if ((Decimal::gt($balance, '0.00', 2) || ($data['payment_method'] ?? '') === 'credit') && !$customerId) {
+                throw ValidationException::withMessages([
+                    'customer_id' => 'ණයට විකිණීම සඳහා ගැනුම්කරුවෙකු තෝරා ගත යුතුය. (Customer is required for credit sales.)',
+                ]);
+            }
+
             $customer = null;
             if ($customerId) {
                 $customer = Customer::query()->lockForUpdate()->findOrFail($customerId);
@@ -317,7 +323,7 @@ class SalesService
                     'entry_type' => 'void_reversal',
                     'source_type' => Sale::class,
                     'source_id' => $sale->id,
-                    'debit' => $sale->paid_amount,
+                    'debit' => $reversedTotal,
                     'credit' => $sale->total,
                     'entry_date' => $now->toDateString(),
                     'description' => "Void reversal for {$sale->invoice_no}: {$reason}",

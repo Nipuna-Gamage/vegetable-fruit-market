@@ -14,6 +14,10 @@ class CreateReceiving extends Component
     public string $reference_no = '';
     public string $received_at = '';
     public string $notes = '';
+    public string $purchase_type = 'credit';
+    public string $payment_method = 'cash';
+    public string $paid_amount = '0.00';
+    public string $payment_reference = '';
 
     public array $items = [];
 
@@ -22,6 +26,9 @@ class CreateReceiving extends Component
         abort_unless(Auth::user()?->can('manage stock'), 403);
         $this->reference_no = 'GRN-' . now()->format('ymd-His');
         $this->received_at = now()->format('Y-m-d\TH:i');
+        if (in_array(request()->query('type'), ['credit', 'partial', 'paid'], true)) {
+            $this->purchase_type = request()->query('type');
+        }
         $this->addItemLine();
     }
 
@@ -68,6 +75,27 @@ class CreateReceiving extends Component
         return $sum;
     }
 
+    public function updatedPurchaseType(string $value): void
+    {
+        if ($value === 'credit') {
+            $this->paid_amount = '0.00';
+        } elseif ($value === 'paid') {
+            $this->paid_amount = $this->totalCost;
+        }
+    }
+
+    public function getCreditBalanceProperty(): string
+    {
+        if ($this->purchase_type === 'paid') {
+            return '0.00';
+        }
+        if ($this->purchase_type === 'credit') {
+            return $this->totalCost;
+        }
+        $paid = is_numeric($this->paid_amount) ? Decimal::money($this->paid_amount) : '0.00';
+        return Decimal::max('0.00', Decimal::sub($this->totalCost, $paid, 2), 2);
+    }
+
     public function saveReceiving(StockService $stockService)
     {
         abort_unless(Auth::user()?->can('manage stock'), 403);
@@ -76,6 +104,10 @@ class CreateReceiving extends Component
             'reference_no' => 'required|string|max:50|unique:stock_receivings,reference_no',
             'received_at' => 'required|date',
             'notes' => 'nullable|string|max:500',
+            'purchase_type' => 'required|in:credit,partial,paid',
+            'payment_method' => 'required|in:cash,bank,cheque,other',
+            'paid_amount' => 'required|numeric|min:0',
+            'payment_reference' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',
             'items.*.farmer_id' => 'required|exists:farmers,id',
             'items.*.product_id' => 'required|exists:products,id',
@@ -89,6 +121,10 @@ class CreateReceiving extends Component
                 'reference_no' => $this->reference_no,
                 'received_at' => $this->received_at,
                 'notes' => $this->notes,
+                'purchase_type' => $this->purchase_type,
+                'payment_method' => $this->payment_method,
+                'paid_amount' => $this->purchase_type === 'paid' ? $this->totalCost : ($this->purchase_type === 'partial' ? $this->paid_amount : '0.00'),
+                'payment_reference' => $this->payment_reference ?: null,
                 'items' => $this->items,
             ], Auth::id());
 

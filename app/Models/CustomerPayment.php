@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CustomerPayment extends Model
 {
-    protected $fillable = ['customer_id', 'amount', 'method', 'reference', 'paid_at', 'notes', 'created_by'];
+    protected $fillable = ['customer_id', 'sale_id', 'amount', 'method', 'reference', 'paid_at', 'notes', 'created_by'];
 
     protected function casts(): array
     {
@@ -20,6 +20,11 @@ class CustomerPayment extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
     }
 
     public function creator(): BelongsTo

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Farmer;
 use App\Models\Sale;
@@ -50,7 +51,12 @@ class Dashboard extends Component
             ->get();
 
         $activeFarmersCount = Farmer::where('is_active', true)->count();
-        $totalFarmerBalance = Decimal::sum(Farmer::with('ledgerEntries')->get()->map(fn ($f) => $f->balance), 2);
+        $totalFarmerBalance = Decimal::sum(Farmer::with('ledgerEntries')->get()->map(fn ($f) => Decimal::max('0.00', $f->balance, 2)), 2);
+
+        $creditCustomers = Customer::with('ledgerEntries')->get()
+            ->filter(fn ($c) => Decimal::gt($c->balance, '0.00', 2));
+        $creditCustomersCount = $creditCustomers->count();
+        $totalCustomerReceivable = Decimal::sum($creditCustomers->map(fn ($c) => $c->balance), 2);
 
         return view('livewire.dashboard', [
             'todaySales' => $todaySales,
@@ -61,6 +67,8 @@ class Dashboard extends Component
             'recentSales' => $recentSales,
             'activeFarmersCount' => $activeFarmersCount,
             'totalFarmerBalance' => $totalFarmerBalance,
+            'creditCustomersCount' => $creditCustomersCount,
+            'totalCustomerReceivable' => $totalCustomerReceivable,
         ])->layout('layouts.app');
     }
 }

@@ -90,9 +90,61 @@
                 @endforeach
             </div>
 
-            <div class="flex justify-between items-center pt-4 border-t border-slate-200">
+            <!-- Purchase Payment Mode (Credit vs Cash/Bank Paid) -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">ගෙවීම් ආකාරය (ණයට ගැනීම / අත්පිට ගෙවීම)</h3>
+                        <p class="text-xs text-slate-500">තොග ණයට ලබාගන්නේ නම් ගොවියාගේ ගිණුමට ගෙවිය යුතු ණය ලෙස සටහන් වේ</p>
+                    </div>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ගනුදෙනු ක්‍රමය *</label>
+                        <select wire:model.live="purchase_type" class="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs focus:border-emerald-500 focus:outline-none">
+                            <option value="credit">ණයට ගැනීම (On Credit - පසුව ගෙවීමට)</option>
+                            @can('manage farmer payments')
+                                <option value="partial">අර්ධ ගෙවීම (Partial Pay + ඉතිරිය ණයට)</option>
+                                <option value="paid">සම්පූර්ණ ගෙවීම (Paid in Full Now)</option>
+                            @endcan
+                        </select>
+                        @error('purchase_type') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+
+                    @if($purchase_type !== 'credit')
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ මාධ්‍යය</label>
+                            <select wire:model="payment_method" class="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs focus:border-emerald-500 focus:outline-none">
+                                <option value="cash">මුදල් (Cash)</option>
+                                <option value="bank">බැංකු (Bank Transfer)</option>
+                                <option value="cheque">චෙක්පත් (Cheque)</option>
+                                <option value="other">වෙනත්</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">දැන් ගෙවන මුදල (Rs)</label>
+                            <input type="number" step="0.01" min="0"
+                                   wire:model.live="paid_amount"
+                                   @readonly($purchase_type === 'paid')
+                                   class="w-full rounded-lg border border-slate-300 p-2 text-xs {{ $purchase_type === 'paid' ? 'bg-slate-100 text-slate-600' : 'bg-white' }}">
+                            @error('paid_amount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">යොමු අංකය (Reference)</label>
+                            <input type="text" wire:model="payment_reference" placeholder="චෙක් / බැංකු අංකය"
+                                   class="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs">
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pt-4 border-t border-slate-200">
                 <div class="text-sm space-y-1">
                     <p class="text-slate-600">මුළු ගැනුම් වියදම: <strong class="text-slate-900">Rs {{ \App\Support\Decimal::format($this->totalCost, 2) }}</strong></p>
+                    <p class="text-slate-600">ගොවියාට ණය වන මුදල (Payable Balance): <strong class="{{ \App\Support\Decimal::gt($this->creditBalance, '0.00', 2) ? 'text-amber-700' : 'text-emerald-700' }}">Rs {{ \App\Support\Decimal::format($this->creditBalance, 2) }}</strong></p>
                     <p class="text-slate-600">අපේක්ෂිත විකුණුම් ආදායම: <strong class="text-emerald-700">Rs {{ \App\Support\Decimal::format($this->totalRetail, 2) }}</strong></p>
                 </div>
                 <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 font-semibold text-white shadow-md disabled:opacity-50">

@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\CustomerAccountEntry;
 use App\Models\CustomerPayment;
+use App\Models\Sale;
 use App\Models\User;
 use App\Support\Decimal;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -49,8 +50,22 @@ class CustomerPaymentService
                 ]);
             }
 
+            $targetSaleId = !empty($data['sale_id']) ? (int) $data['sale_id'] : null;
+            if ($targetSaleId) {
+                $targetSale = Sale::query()
+                    ->where('customer_id', $customer->id)
+                    ->where('status', 'completed')
+                    ->lockForUpdate()
+                    ->findOrFail($targetSaleId);
+
+                if (!Decimal::gt($targetSale->balance_amount, '0.00', 2)) {
+                    throw ValidationException::withMessages(['sale_id' => 'Selected invoice has no remaining credit balance.']);
+                }
+            }
+
             $payment = CustomerPayment::create([
                 'customer_id' => $customer->id,
+                'sale_id' => $targetSaleId,
                 'amount' => $amount,
                 'method' => $data['method'] ?? 'cash',
                 'reference' => $data['reference'] ?? null,
@@ -58,6 +73,42 @@ class CustomerPaymentService
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $userId,
             ]);
+
+            // Apply payment against targeted invoice first, then FIFO across any remaining open credit invoices
+            $toAllocate = $amount;
+            if ($targetSaleId) {
+                $targetSale = Sale::query()->lockForUpdate()->find($targetSaleId);
+                if ($targetSale && Decimal::gt($targetSale->balance_amount, '0.00', 2)) {
+                    $applied = Decimal::min($toAllocate, $targetSale->balance_amount, 2);
+                    $targetSale->paid_amount = Decimal::add($targetSale->paid_amount, $applied, 2);
+                    $targetSale->balance_amount = Decimal::sub($targetSale->balance_amount, $applied, 2);
+                    $targetSale->save();
+                    $toAllocate = Decimal::sub($toAllocate, $applied, 2);
+                }
+            }
+
+            if (Decimal::gt($toAllocate, '0.00', 2)) {
+                $openSales = Sale::query()
+                    ->where('customer_id', $customer->id)
+                    ->where('status', 'completed')
+                    ->where('balance_amount', '>', 0)
+                    ->when($targetSaleId, fn ($q) => $q->where('id', '!=', $targetSaleId))
+                    ->orderBy('sold_at')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($openSales as $openSale) {
+                    if (!Decimal::gt($toAllocate, '0.00', 2)) {
+                        break;
+                    }
+                    $applied = Decimal::min($toAllocate, $openSale->balance_amount, 2);
+                    $openSale->paid_amount = Decimal::add($openSale->paid_amount, $applied, 2);
+                    $openSale->balance_amount = Decimal::sub($openSale->balance_amount, $applied, 2);
+                    $openSale->save();
+                    $toAllocate = Decimal::sub($toAllocate, $applied, 2);
+                }
+            }
 
             CustomerAccountEntry::create([
                 'customer_id' => $customer->id,
