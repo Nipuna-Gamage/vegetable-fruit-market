@@ -70,3 +70,65 @@ body.app-shell-body {
         height: 100dvh;
     }
 }
+
+@media print {
+    @page {
+        margin: 8mm;
+    }
+
+    html {
+        font-size: 13px !important;
+    }
+
+    html.app-shell-html,
+    body.app-shell-body,
+    .app-shell,
+    .app-main {
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        display: block !important;
+    }
+
+    .app-sidebar,
+    .no-print {
+        display: none !important;
+    }
+
+    .print-modal-wrapper {
+        position: static !important;
+        inset: auto !important;
+        background: transparent !important;
+        padding: 0 !important;
+        display: block !important;
+    }
+
+    .print-receipt-card {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        width: 100% !important;
+        max-width: 80mm !important;
+        margin: 0 auto !important;
+        padding: 2mm !important;
+        color: #000000 !important;
+    }
+
+    .print-invoice-card {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        color: #000000 !important;
+    }
+}

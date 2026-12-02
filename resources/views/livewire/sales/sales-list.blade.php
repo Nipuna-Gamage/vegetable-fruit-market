@@ -1,5 +1,6 @@
 <div class="mx-auto max-w-7xl space-y-6">
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div class="{{ $showDetailsModal ? 'no-print' : '' }} space-y-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
             <h1 class="text-2xl font-bold text-slate-800">විකුණුම් සහ බිල්පත් ඉතිහාසය</h1>
             <p class="text-sm text-slate-500">පාරිභෝගික බිල්පත් පරීක්ෂා කිරීම සහ බිල්පත් අවලංගු (Void) කිරීම</p>
@@ -95,17 +96,19 @@
             {{ $sales->links() }}
         </div>
     </div>
+    </div>
 
     <!-- Invoice Details Modal -->
     @if($showDetailsModal && $selectedSale)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div class="print-invoice-card w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
                 <div class="flex justify-between items-start border-b border-slate-200 pb-3">
                     <div>
-                        <h2 class="text-xl font-bold text-slate-900">බිල්පත: {{ $selectedSale->invoice_no }}</h2>
-                        <p class="text-xs text-slate-500">දිනය: {{ $selectedSale->sold_at->format('M d, Y h:i A') }} · {{ $selectedSale->creator->name ?? 'Cashier' }}</p>
+                        <div class="text-xs font-semibold text-emerald-700">🥬 Market Manager · Vegetable & Fruit System</div>
+                        <h2 class="text-xl font-bold text-slate-900 mt-0.5">බිල්පත: {{ $selectedSale->invoice_no }}</h2>
+                        <p class="text-xs text-slate-500">දිනය: {{ $selectedSale->sold_at->format('Y-m-d h:i A') }} · කැෂියර්: {{ $selectedSale->creator->name ?? 'Cashier' }}</p>
                     </div>
-                    <button wire:click="closeDetailsModal" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+                    <button wire:click="closeDetailsModal" class="no-print text-slate-400 hover:text-slate-600 text-lg">✕</button>
                 </div>
 
                 @if($selectedSale->status === 'voided')
@@ -152,9 +155,9 @@
                     @endif
                 </div>
 
-                <div class="flex justify-between pt-3 border-t">
-                    <button onclick="window.print()" class="rounded-lg bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-semibold text-slate-700">
-                        මුද්‍රණය (Print)
+                <div class="no-print flex justify-between pt-3 border-t">
+                    <button type="button" onclick="window.print()" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-white">
+                        🖨️ මුද්‍රණය (Print)
                     </button>
                     <div class="space-x-2">
                         @if($selectedSale->status === 'completed')

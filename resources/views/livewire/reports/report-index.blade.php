@@ -4,7 +4,7 @@
             <h1 class="text-2xl font-bold text-slate-800">වෙළඳපොළ වාර්තා සහ විශ්ලේෂණ</h1>
             <p class="text-sm text-slate-500">විකුණුම්, තොග වටිනාකම්, ගොවි ගිණුම් පියවීම්, ලාභ-අලාභ සහ Audit ලොග්</p>
         </div>
-        <button onclick="window.print()" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm">
+        <button onclick="window.print()" class="no-print rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm">
             🖨️ වාර්තාව මුද්‍රණය (Print)
         </button>
     </div>

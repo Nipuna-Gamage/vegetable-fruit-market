@@ -11,7 +11,7 @@
 <body class="app-shell-body bg-slate-100 text-slate-800 antialiased font-sans">
     <div class="app-shell">
         <!-- Mobile Top Bar -->
-        <header class="md:hidden shrink-0 flex items-center justify-between bg-slate-900 px-4 py-3 text-white border-b border-slate-800 shadow-sm z-20">
+        <header class="no-print md:hidden shrink-0 flex items-center justify-between bg-slate-900 px-4 py-3 text-white border-b border-slate-800 shadow-sm z-20">
             <div class="flex items-center gap-2.5">
                 <span class="text-2xl">🥬</span>
                 <div>
@@ -30,7 +30,7 @@
         <!-- Mobile Drawer Backdrop -->
         <div id="sidebar-backdrop"
              onclick="toggleAppSidebar(false)"
-             class="fixed inset-0 z-30 bg-black/50 hidden md:hidden"></div>
+             class="no-print fixed inset-0 z-30 bg-black/50 hidden md:hidden"></div>
 
         <!-- Fixed Left Sidebar -->
         <aside id="app-sidebar"

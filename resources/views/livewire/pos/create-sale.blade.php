@@ -1,6 +1,6 @@
 <div class="mx-auto grid max-w-7xl gap-6 xl:grid-cols-3">
     <!-- Left: Product & Batch Selector -->
-    <section class="space-y-4 xl:col-span-2">
+    <section class="space-y-4 xl:col-span-2 {{ $showReceiptModal ? 'no-print' : '' }}">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
                 <h1 class="text-2xl font-bold text-slate-800">බිල්පත් දැමීම (POS)</h1>
@@ -64,7 +64,7 @@
     </section>
 
     <!-- Right: Current Cart / Invoice -->
-    <aside class="h-fit rounded-xl bg-white p-5 shadow-sm border border-slate-200 space-y-4">
+    <aside class="h-fit rounded-xl bg-white p-5 shadow-sm border border-slate-200 space-y-4 {{ $showReceiptModal ? 'no-print' : '' }}">
         <div class="flex justify-between items-center border-b border-slate-100 pb-3">
             <h2 class="text-lg font-bold text-slate-900">වත්මන් බිල්පත</h2>
             <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
@@ -169,45 +169,124 @@
 
     <!-- Receipt Modal -->
     @if($showReceiptModal && $lastCompletedSale)
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-                <div class="text-center border-b pb-3">
+        @php
+            $paymentMethodLabel = match($lastCompletedSale->payments->first()?->method ?? 'cash') {
+                'cash' => 'මුදල් (Cash)',
+                'card' => 'කාඩ් (Card)',
+                'bank' => 'බැංකු (Bank)',
+                default => 'වෙනත් (Other)',
+            };
+            $tenderedDisplay = $lastTenderedAmount > 0 ? $lastTenderedAmount : (float) $lastCompletedSale->paid_amount;
+        @endphp
+        <div class="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div class="print-receipt-card w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-900">
+                <!-- Receipt Store Header -->
+                <div class="text-center border-b border-dashed border-slate-300 pb-3">
                     <div class="text-3xl mb-1">🥬</div>
-                    <h2 class="font-bold text-lg text-slate-900">{{ config('app.name', 'Market Manager') }}</h2>
-                    <p class="text-xs text-slate-500">Invoice: {{ $lastCompletedSale->invoice_no }}</p>
-                    <p class="text-xs text-slate-400">{{ $lastCompletedSale->sold_at->format('M d, Y h:i A') }}</p>
+                    <h2 class="font-extrabold text-lg tracking-tight text-slate-900">Market Manager</h2>
+                    <p class="text-xs text-slate-500">එළවළු සහ පලතුරු වෙළඳපොළ</p>
                 </div>
 
-                <div class="space-y-1 text-xs border-b pb-3">
-                    @foreach($lastCompletedSale->items as $item)
-                        <div class="flex justify-between">
-                            <div>
-                                <span class="font-medium">{{ $item->product->name }}</span>
-                                <span class="text-slate-400 block text-xs">Batch #{{ $item->stock_receiving_item_id }} ({{ $item->batch->farmer->name ?? '' }})</span>
-                            </div>
-                            <div class="text-right">
-                                <span>{{ $item->quantity }} x {{ number_format((float)$item->unit_price, 2) }}</span>
-                                <span class="block font-semibold">Rs {{ number_format((float)$item->line_total, 2) }}</span>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="space-y-1 text-xs text-right">
-                    <div class="flex justify-between text-slate-500"><span>උප එකතුව:</span><span>Rs {{ number_format((float)$lastCompletedSale->subtotal, 2) }}</span></div>
-                    @if((float)$lastCompletedSale->discount > 0)
-                        <div class="flex justify-between text-rose-600"><span>වට්ටම:</span><span>- Rs {{ number_format((float)$lastCompletedSale->discount, 2) }}</span></div>
-                    @endif
-                    <div class="flex justify-between font-bold text-sm text-slate-900 border-t pt-1">
-                        <span>ගෙවූ මුළු මුදල:</span><span>Rs {{ number_format((float)$lastCompletedSale->paid_amount, 2) }}</span>
+                <!-- Invoice Metadata -->
+                <div class="text-xs space-y-1 border-b border-dashed border-slate-300 pb-3">
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">බිල්පත් අංකය:</span>
+                        <span class="font-mono font-semibold text-slate-900">{{ $lastCompletedSale->invoice_no }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">දිනය සහ වේලාව:</span>
+                        <span class="text-slate-800">{{ $lastCompletedSale->sold_at->format('Y-m-d h:i A') }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">කැෂියර්:</span>
+                        <span class="text-slate-800">{{ $lastCompletedSale->creator->name ?? auth()->user()?->name ?? 'Cashier' }}</span>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">ගෙවීමේ ක්‍රමය:</span>
+                        <span class="text-slate-800">{{ $paymentMethodLabel }}</span>
                     </div>
                 </div>
 
-                <div class="flex gap-2 pt-2">
-                    <button onclick="window.print()" class="flex-1 rounded-lg bg-slate-100 hover:bg-slate-200 py-2 text-xs font-semibold text-slate-700">
-                        මුද්‍රණය (Print)
+                <!-- Receipt Items Table -->
+                <div class="border-b border-dashed border-slate-300 pb-3">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-500">
+                                <th class="pb-1.5 text-left font-semibold">භාණ්ඩය</th>
+                                <th class="pb-1.5 text-right font-semibold">ප්‍රමාණය</th>
+                                <th class="pb-1.5 text-right font-semibold">මිල</th>
+                                <th class="pb-1.5 text-right font-semibold">එකතුව</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach($lastCompletedSale->items as $item)
+                                <tr>
+                                    <td class="py-1.5 pr-2 align-top">
+                                        <span class="font-semibold text-slate-900 block">{{ $item->product->name }}</span>
+                                        <span class="text-slate-400 text-[11px] block">
+                                            {{ $item->batch->farmer->name ?? '' }} · #{{ $item->stock_receiving_item_id }}
+                                        </span>
+                                    </td>
+                                    <td class="py-1.5 text-right align-top whitespace-nowrap font-mono">
+                                        {{ rtrim(rtrim(number_format((float)$item->quantity, 3, '.', ''), '0'), '.') }} {{ $item->product->unit->symbol ?? '' }}
+                                    </td>
+                                    <td class="py-1.5 text-right align-top whitespace-nowrap font-mono">
+                                        {{ number_format((float)$item->unit_price, 2) }}
+                                    </td>
+                                    <td class="py-1.5 text-right align-top whitespace-nowrap font-semibold font-mono text-slate-900">
+                                        {{ number_format((float)$item->line_total, 2) }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Receipt Totals -->
+                <div class="space-y-1.5 text-xs">
+                    <div class="flex justify-between text-slate-600">
+                        <span>උප එකතුව (Subtotal):</span>
+                        <span class="font-mono">Rs {{ number_format((float)$lastCompletedSale->subtotal, 2) }}</span>
+                    </div>
+                    @if((float)$lastCompletedSale->discount > 0)
+                        <div class="flex justify-between text-rose-600">
+                            <span>වට්ටම (Discount):</span>
+                            <span class="font-mono">- Rs {{ number_format((float)$lastCompletedSale->discount, 2) }}</span>
+                        </div>
+                    @endif
+                    <div class="flex justify-between font-extrabold text-sm text-slate-900 border-t border-dashed border-slate-300 pt-2">
+                        <span>මුළු මුදල (Total):</span>
+                        <span class="font-mono">Rs {{ number_format((float)$lastCompletedSale->total, 2) }}</span>
+                    </div>
+                    <div class="flex justify-between text-slate-700">
+                        <span>ලැබුණු මුදල (Paid):</span>
+                        <span class="font-mono">Rs {{ number_format($tenderedDisplay, 2) }}</span>
+                    </div>
+                    @if($lastChangeAmount > 0)
+                        <div class="flex justify-between font-bold text-emerald-700">
+                            <span>ඉතිරි මුදල (Change):</span>
+                            <span class="font-mono">Rs {{ number_format($lastChangeAmount, 2) }}</span>
+                        </div>
+                    @endif
+                    @if((float)$lastCompletedSale->balance_amount > 0)
+                        <div class="flex justify-between font-bold text-rose-600">
+                            <span>හිඟ මුදල (Balance):</span>
+                            <span class="font-mono">Rs {{ number_format((float)$lastCompletedSale->balance_amount, 2) }}</span>
+                        </div>
+                    @endif
+                </div>
+
+                <!-- Receipt Footer -->
+                <div class="text-center border-t border-dashed border-slate-300 pt-3 text-xs text-slate-500">
+                    <p class="font-semibold text-slate-700">ස්තුතියි! නැවත පැමිණෙන්න!</p>
+                    <p class="text-[11px] mt-0.5">Thank you for shopping with us.</p>
+                </div>
+
+                <div class="no-print flex gap-2 pt-2">
+                    <button type="button" onclick="window.print()" class="flex-1 rounded-lg bg-slate-800 hover:bg-slate-700 py-2.5 text-xs font-semibold text-white transition">
+                        🖨️ මුද්‍රණය (Print)
                     </button>
-                    <button wire:click="closeReceiptModal" class="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2 text-xs font-semibold text-white">
+                    <button type="button" wire:click="closeReceiptModal" class="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-semibold text-white transition">
                         නව බිල්පතක්
                     </button>
                 </div>

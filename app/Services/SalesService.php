@@ -96,7 +96,7 @@ class SalesService
                 'created_at' => now(),
             ]);
 
-            return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.product', 'payments']);
+            return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.product', 'payments', 'creator']);
         }, 3);
     }
 

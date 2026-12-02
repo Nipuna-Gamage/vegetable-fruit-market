@@ -19,6 +19,8 @@ class CreateSale extends Component
     public string $paymentReference = '';
 
     public ?Sale $lastCompletedSale = null;
+    public float $lastTenderedAmount = 0.0;
+    public float $lastChangeAmount = 0.0;
     public bool $showReceiptModal = false;
 
     public function addBatch(int $batchId): void
@@ -84,6 +86,8 @@ class CreateSale extends Component
     {
         $this->showReceiptModal = false;
         $this->lastCompletedSale = null;
+        $this->lastTenderedAmount = 0.0;
+        $this->lastChangeAmount = 0.0;
     }
 
     public function checkout(SalesService $salesService): void
@@ -126,7 +130,12 @@ class CreateSale extends Component
                 'reference' => $this->paymentReference,
             ], Auth::id() ?? 1);
 
+            $tendered = (float) $this->paidAmount;
+            $change = max(0, round($tendered - $sale->total, 2));
+
             $this->lastCompletedSale = $sale;
+            $this->lastTenderedAmount = $tendered;
+            $this->lastChangeAmount = $change;
             $this->showReceiptModal = true;
             session()->flash('success', 'Sale completed: ' . $sale->invoice_no);
             $this->reset(['cart', 'discount', 'paidAmount', 'paymentReference']);
