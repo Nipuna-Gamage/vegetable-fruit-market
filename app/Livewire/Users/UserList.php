@@ -5,6 +5,7 @@ namespace App\Livewire\Users;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -23,8 +24,14 @@ class UserList extends Component
     public string $password = '';
     public string $role = 'cashier';
 
+    public function mount(): void
+    {
+        abort_unless(Auth::user()?->can('manage users'), 403);
+    }
+
     public function openCreateModal(): void
     {
+        abort_unless(Auth::user()?->can('manage users'), 403);
         $this->reset(['editingUserId', 'name', 'email', 'password']);
         $this->role = 'cashier';
         $this->showModal = true;
@@ -32,6 +39,7 @@ class UserList extends Component
 
     public function openEditModal(int $id): void
     {
+        abort_unless(Auth::user()?->can('manage users'), 403);
         $user = User::findOrFail($id);
         $this->editingUserId = $user->id;
         $this->name = $user->name;
@@ -49,6 +57,8 @@ class UserList extends Component
 
     public function saveUser(): void
     {
+        abort_unless(Auth::user()?->can('manage users'), 403);
+
         $this->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email,' . ($this->editingUserId ?? 'NULL'),
@@ -56,38 +66,42 @@ class UserList extends Component
             'role' => 'required|in:admin,manager,cashier',
         ]);
 
-        if ($this->editingUserId) {
-            $user = User::findOrFail($this->editingUserId);
-            $user->name = $this->name;
-            $user->email = $this->email;
-            if ($this->password) {
-                $user->password = Hash::make($this->password);
+        $msg = DB::transaction(function () {
+            if ($this->editingUserId) {
+                $user = User::query()->lockForUpdate()->findOrFail($this->editingUserId);
+                $user->name = $this->name;
+                $user->email = $this->email;
+                if ($this->password) {
+                    $user->password = Hash::make($this->password);
+                }
+                $user->save();
+                $user->syncRoles([$this->role]);
+
+                $action = 'user.updated';
+                $msg = 'User updated successfully.';
+            } else {
+                $user = User::create([
+                    'name' => $this->name,
+                    'email' => $this->email,
+                    'password' => Hash::make($this->password),
+                ]);
+                $user->syncRoles([$this->role]);
+
+                $action = 'user.created';
+                $msg = 'User account created successfully.';
             }
-            $user->save();
-            $user->syncRoles([$this->role]);
 
-            $action = 'user.updated';
-            $msg = 'User updated successfully.';
-        } else {
-            $user = User::create([
-                'name' => $this->name,
-                'email' => $this->email,
-                'password' => Hash::make($this->password),
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => $action,
+                'subject_type' => User::class,
+                'subject_id' => $user->id,
+                'description' => "User {$user->name} ({$user->email}) assigned role {$this->role}",
+                'created_at' => now(),
             ]);
-            $user->syncRoles([$this->role]);
 
-            $action = 'user.created';
-            $msg = 'User account created successfully.';
-        }
-
-        AuditLog::create([
-            'user_id' => Auth::id(),
-            'action' => $action,
-            'subject_type' => User::class,
-            'subject_id' => $user->id,
-            'description' => "User {$user->name} ({$user->email}) assigned role {$this->role}",
-            'created_at' => now(),
-        ]);
+            return $msg;
+        });
 
         session()->flash('success', $msg);
         $this->closeModal();
@@ -97,8 +111,8 @@ class UserList extends Component
     {
         $users = User::with('roles')
             ->when($this->search, function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%')
-                  ->orWhere('email', 'like', '%' . $this->search . '%');
+                $term = '%' . trim($this->search) . '%';
+                $q->where(fn ($sub) => $sub->where('name', 'like', $term)->orWhere('email', 'like', $term));
             })
             ->latest()
             ->paginate(10);

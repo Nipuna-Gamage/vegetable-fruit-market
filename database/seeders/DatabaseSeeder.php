@@ -30,13 +30,22 @@ class DatabaseSeeder extends Seeder
         $permissions = [
             'view dashboard',
             'manage pos',
+            'override pos price',
             'void sales',
             'manage farmers',
             'manage products',
             'manage stock',
             'manage farmer payments',
+            'allow farmer advance',
             'manage expenses',
             'view reports',
+            'export reports',
+            'view customers',
+            'manage customers',
+            'manage cash book',
+            'close daily cash',
+            'manage bank register',
+            'manage backups',
             'manage users',
         ];
 
@@ -48,17 +57,27 @@ class DatabaseSeeder extends Seeder
         $managerRole->syncPermissions([
             'view dashboard',
             'manage pos',
+            'override pos price',
             'void sales',
             'manage farmers',
             'manage products',
             'manage stock',
             'manage farmer payments',
+            'allow farmer advance',
             'manage expenses',
             'view reports',
+            'export reports',
+            'view customers',
+            'manage customers',
+            'manage cash book',
+            'close daily cash',
+            'manage bank register',
         ]);
         $cashierRole->syncPermissions([
             'view dashboard',
             'manage pos',
+            'view customers',
+            'manage customers',
         ]);
 
         // 2. Users

@@ -5,12 +5,16 @@
             <p class="text-sm text-slate-500">එළවළු සහ පලතුරු වෙළඳපොළේ දෛනික කටයුතු සාරාංශය</p>
         </div>
         <div class="flex flex-wrap gap-2">
+            @can('manage pos')
             <a href="{{ route('pos') }}" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-500 transition">
                 + POS බිල්පත්
             </a>
+            @endcan
+            @can('manage stock')
             <a href="{{ route('stock.receivings.create') }}" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-700 transition">
                 + තොග ලබාගන්න (GRN)
             </a>
+            @endcan
         </div>
     </div>
 
@@ -18,25 +22,25 @@
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">අද විකුණුම්</p>
-            <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format((float)$todaySales, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($todaySales, 2) }}</p>
             <p class="text-xs text-slate-400 mt-1">සම්පූර්ණ බිල්පත් {{ $todayInvoices }}</p>
         </div>
 
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">අද දළ ලාභය (Est.)</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format((float)$todayGrossProfit, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($todayGrossProfit, 2) }}</p>
             <p class="text-xs text-emerald-600 font-medium mt-1">විකුණුම් හා ගැනුම් වෙනස</p>
         </div>
 
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">අද වියදම්</p>
-            <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ number_format((float)$todayExpenses, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ \App\Support\Decimal::format($todayExpenses, 2) }}</p>
             <p class="text-xs text-slate-400 mt-1">දෛනික මෙහෙයුම් වියදම්</p>
         </div>
 
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">ගොවීන්ට ගෙවිය යුතු මුදල</p>
-            <p class="mt-2 text-2xl font-bold text-amber-700">Rs {{ number_format((float)$totalFarmerBalance, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-amber-700">Rs {{ \App\Support\Decimal::format($totalFarmerBalance, 2) }}</p>
             <p class="text-xs text-slate-400 mt-1">සක්‍රීය ගොවීන් {{ $activeFarmersCount }}</p>
         </div>
     </div>

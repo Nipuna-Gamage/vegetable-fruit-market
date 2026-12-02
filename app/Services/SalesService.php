@@ -4,7 +4,11 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Sale;
+use App\Models\SalePayment;
 use App\Models\StockReceivingItem;
+use App\Models\User;
+use App\Support\Decimal;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,38 +20,100 @@ class SalesService
      */
     public function checkout(array $data, int $userId): Sale
     {
-        return DB::transaction(function () use ($data, $userId) {
-            $prepared = [];
-            $subtotal = 0.0;
+        $actor = User::findOrFail($userId);
+        if (!$actor->can('manage pos')) {
+            throw new AuthorizationException('Unauthorized to process POS sales.');
+        }
 
+        if (empty($data['items']) || !is_array($data['items'])) {
+            throw ValidationException::withMessages(['items' => 'At least one sale item is required.']);
+        }
+
+        $canOverridePrice = $actor->can('override pos price');
+
+        return DB::transaction(function () use ($data, $userId, $canOverridePrice) {
+            // Aggregate quantities per batch first to prevent duplicate-line overselling
+            $requestedByBatch = [];
             foreach ($data['items'] as $line) {
-                $batch = StockReceivingItem::query()->lockForUpdate()->findOrFail($line['batch_id']);
-                $qty = (float) $line['quantity'];
-                $remaining = (float) $batch->remaining_quantity;
-
-                if ($qty <= 0 || $qty > $remaining) {
-                    throw ValidationException::withMessages([
-                        'items' => "Selected batch #{$batch->id} ({$batch->product->name} - {$batch->farmer->name}) does not have enough stock. Requested: {$qty}, Available: {$remaining}.",
-                    ]);
+                $batchId = (int) ($line['batch_id'] ?? 0);
+                if ($batchId <= 0) {
+                    throw ValidationException::withMessages(['items' => 'Invalid stock batch selected.']);
                 }
 
-                $price = (float) ($line['unit_price'] ?? $batch->selling_price);
-                if ($price <= 0) {
+                $qty = Decimal::qty($line['quantity'] ?? '0');
+                if (!Decimal::gt($qty, '0.000', 3)) {
+                    throw ValidationException::withMessages(['items' => 'Item quantity must be greater than zero.']);
+                }
+
+                $requestedByBatch[$batchId] = Decimal::add($requestedByBatch[$batchId] ?? '0.000', $qty, 3);
+            }
+
+            // Lock all distinct batches in deterministic ascending ID order to avoid deadlocks
+            $batchIds = array_keys($requestedByBatch);
+            sort($batchIds);
+
+            $batches = StockReceivingItem::query()
+                ->with(['product', 'farmer'])
+                ->whereIn('id', $batchIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($requestedByBatch as $batchId => $totalQty) {
+                $batch = $batches->get($batchId);
+                if (!$batch) {
+                    throw ValidationException::withMessages(['items' => "Selected batch #{$batchId} was not found."]);
+                }
+
+                $remaining = $batch->remaining_quantity;
+                if (Decimal::gt($totalQty, $remaining, 3)) {
+                    throw ValidationException::withMessages([
+                        'items' => "Selected batch #{$batch->id} ({$batch->product->name} - {$batch->farmer->name}) does not have enough stock. Requested total: {$totalQty}, Available: {$remaining}.",
+                    ]);
+                }
+            }
+
+            $prepared = [];
+            $subtotal = Decimal::zero(2);
+
+            foreach ($data['items'] as $line) {
+                $batch = $batches->get((int) $line['batch_id']);
+                $qty = Decimal::qty($line['quantity']);
+                $batchPrice = Decimal::money($batch->selling_price);
+                $price = isset($line['unit_price']) && $line['unit_price'] !== ''
+                    ? Decimal::money($line['unit_price'])
+                    : $batchPrice;
+
+                if (!Decimal::gt($price, '0.00', 2)) {
                     throw ValidationException::withMessages(['items' => 'Selling price must be greater than zero.']);
                 }
 
-                $total = round($qty * $price, 2);
-                $subtotal += $total;
-                $prepared[] = [$batch, $qty, $price, $total];
+                // Server-side price enforcement against the selected batch selling price
+                if (!Decimal::eq($price, $batchPrice, 2) && !$canOverridePrice) {
+                    throw ValidationException::withMessages([
+                        'items' => "Selling price for batch #{$batch->id} must match batch price (Rs {$batchPrice}). Price override requires manager authorization.",
+                    ]);
+                }
+
+                $lineTotal = Decimal::mul($qty, $price, 2);
+                $subtotal = Decimal::add($subtotal, $lineTotal, 2);
+                $prepared[] = [$batch, $qty, $price, $lineTotal];
             }
 
-            $discount = (float) ($data['discount'] ?? 0);
-            $total = round(max(0, $subtotal - $discount), 2);
-            $paid = (float) ($data['paid_amount'] ?? 0);
-
-            if ($discount < 0 || $discount > $subtotal || $paid < 0) {
-                throw ValidationException::withMessages(['payment' => 'Check discount and payment amounts.']);
+            $discount = Decimal::money($data['discount'] ?? '0');
+            if (Decimal::lt($discount, '0.00', 2) || Decimal::gt($discount, $subtotal, 2)) {
+                throw ValidationException::withMessages(['payment' => 'Discount cannot be negative or exceed subtotal.']);
             }
+
+            $total = Decimal::max('0.00', Decimal::sub($subtotal, $discount, 2), 2);
+            $paid = Decimal::money($data['paid_amount'] ?? '0');
+
+            if (Decimal::lt($paid, '0.00', 2) || Decimal::gt($paid, $total, 2)) {
+                throw ValidationException::withMessages(['payment' => 'Paid amount cannot be negative or exceed total.']);
+            }
+
+            $balance = Decimal::sub($total, $paid, 2);
 
             $sale = Sale::create([
                 'invoice_no' => 'INV-' . now()->format('ymd-His') . '-' . random_int(100, 999),
@@ -57,13 +123,13 @@ class SalesService
                 'discount' => $discount,
                 'total' => $total,
                 'paid_amount' => $paid,
-                'balance_amount' => round(max(0, $total - $paid), 2),
+                'balance_amount' => $balance,
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $userId,
             ]);
 
             foreach ($prepared as [$batch, $qty, $price, $lineTotal]) {
-                $cost = (float) $batch->buying_price;
+                $cost = Decimal::money($batch->buying_price);
                 $sale->items()->create([
                     'stock_receiving_item_id' => $batch->id,
                     'product_id' => $batch->product_id,
@@ -71,15 +137,17 @@ class SalesService
                     'unit_price' => $price,
                     'unit_cost' => $cost,
                     'line_total' => $lineTotal,
-                    'line_cost' => round($qty * $cost, 2),
+                    'line_cost' => Decimal::mul($qty, $cost, 2),
                 ]);
-                $batch->quantity_sold = round((float) $batch->quantity_sold + $qty, 3);
+
+                $batch->quantity_sold = Decimal::add($batch->quantity_sold, $qty, 3);
                 $batch->save();
             }
 
-            if ($paid > 0) {
+            if (Decimal::gt($paid, '0.00', 2)) {
                 $sale->payments()->create([
                     'method' => $data['payment_method'] ?? 'cash',
+                    'entry_type' => 'payment',
                     'amount' => $paid,
                     'reference' => $data['reference'] ?? null,
                     'paid_at' => now(),
@@ -92,7 +160,7 @@ class SalesService
                 'action' => 'sale.created',
                 'subject_type' => Sale::class,
                 'subject_id' => $sale->id,
-                'description' => "Invoice {$sale->invoice_no} created with total Rs " . number_format($total, 2),
+                'description' => "Invoice {$sale->invoice_no} created with total Rs " . Decimal::format($total, 2),
                 'created_at' => now(),
             ]);
 
@@ -101,26 +169,81 @@ class SalesService
     }
 
     /**
-     * Voids a completed sale, restores stock to the original batches, and writes an audit log.
+     * Voids a completed sale, restores batch stock, reverses payments/cash, and writes an audit log.
      */
     public function void(int $saleId, int $userId, string $reason): Sale
     {
+        $actor = User::findOrFail($userId);
+        if (!$actor->can('void sales')) {
+            throw new AuthorizationException('Unauthorized to void sales.');
+        }
+
+        if (trim($reason) === '') {
+            throw ValidationException::withMessages(['reason' => 'A void reason is required.']);
+        }
+
         return DB::transaction(function () use ($saleId, $userId, $reason) {
-            $sale = Sale::query()->lockForUpdate()->with('items')->findOrFail($saleId);
+            $sale = Sale::query()->lockForUpdate()->with(['items', 'payments'])->findOrFail($saleId);
 
             if ($sale->status === 'voided') {
                 throw ValidationException::withMessages(['sale' => 'This sale is already voided.']);
             }
 
+            // Lock all impacted batches in ascending order before restoring stock
+            $batchIds = $sale->items->pluck('stock_receiving_item_id')->unique()->sort()->values()->all();
+            $batches = StockReceivingItem::query()
+                ->whereIn('id', $batchIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
             foreach ($sale->items as $item) {
-                $batch = StockReceivingItem::query()->lockForUpdate()->findOrFail($item->stock_receiving_item_id);
-                $batch->quantity_sold = max(0, round((float) $batch->quantity_sold - (float) $item->quantity, 3));
-                $batch->save();
+                $batch = $batches->get($item->stock_receiving_item_id);
+                if ($batch) {
+                    $restored = Decimal::sub($batch->quantity_sold, $item->quantity, 3);
+                    $batch->quantity_sold = Decimal::max('0.000', $restored, 3);
+                    $batch->save();
+                }
+            }
+
+            $now = now();
+            $reversedTotal = Decimal::zero(2);
+
+            // Reverse all non-reversed payments associated with this sale
+            $activePayments = SalePayment::query()
+                ->where('sale_id', $sale->id)
+                ->where('entry_type', 'payment')
+                ->whereNull('voided_at')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($activePayments as $payment) {
+                $payment->voided_at = $now;
+                $payment->save();
+
+                $reversalAmount = Decimal::mul($payment->amount, '-1', 2);
+                $reversedTotal = Decimal::add($reversedTotal, $payment->amount, 2);
+
+                SalePayment::create([
+                    'sale_id' => $sale->id,
+                    'method' => $payment->method,
+                    'entry_type' => 'reversal',
+                    'reversed_payment_id' => $payment->id,
+                    'amount' => $reversalAmount,
+                    'reference' => $payment->reference,
+                    'paid_at' => $now,
+                    'voided_at' => $now,
+                    'notes' => "Void reversal for {$sale->invoice_no}: {$reason}",
+                    'received_by' => $userId,
+                ]);
             }
 
             $sale->update([
                 'status' => 'voided',
-                'voided_at' => now(),
+                'paid_amount' => Decimal::zero(2),
+                'balance_amount' => Decimal::zero(2),
+                'voided_at' => $now,
                 'void_reason' => $reason,
                 'voided_by' => $userId,
             ]);
@@ -130,11 +253,11 @@ class SalesService
                 'action' => 'sale.voided',
                 'subject_type' => Sale::class,
                 'subject_id' => $sale->id,
-                'description' => "Sale {$sale->invoice_no} voided. Reason: {$reason}",
-                'created_at' => now(),
+                'description' => "Sale {$sale->invoice_no} voided. Stock restored and Rs " . Decimal::format($reversedTotal, 2) . " payment(s) reversed. Reason: {$reason}",
+                'created_at' => $now,
             ]);
 
-            return $sale->fresh(['items.batch.farmer', 'items.product', 'payments']);
+            return $sale->fresh(['items.batch.farmer', 'items.product', 'payments', 'creator', 'voidedBy']);
         }, 3);
     }
 }

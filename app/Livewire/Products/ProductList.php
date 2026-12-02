@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -27,6 +28,11 @@ class ProductList extends Component
     public string $description = '';
     public bool $is_active = true;
 
+    public function mount(): void
+    {
+        abort_unless(Auth::user()?->can('manage products'), 403);
+    }
+
     protected function rules(): array
     {
         return [
@@ -41,6 +47,7 @@ class ProductList extends Component
 
     public function openCreateModal(): void
     {
+        abort_unless(Auth::user()?->can('manage products'), 403);
         $this->reset(['editingProductId', 'name', 'sku', 'prod_category_id', 'description']);
         $this->prod_unit_id = Unit::first()?->id;
         $this->is_active = true;
@@ -49,6 +56,7 @@ class ProductList extends Component
 
     public function openEditModal(int $productId): void
     {
+        abort_unless(Auth::user()?->can('manage products'), 403);
         $product = Product::findOrFail($productId);
         $this->editingProductId = $product->id;
         $this->name = $product->name;
@@ -68,6 +76,7 @@ class ProductList extends Component
 
     public function save(): void
     {
+        abort_unless(Auth::user()?->can('manage products'), 403);
         $this->validate();
 
         $data = [
@@ -79,25 +88,29 @@ class ProductList extends Component
             'is_active' => $this->is_active,
         ];
 
-        if ($this->editingProductId) {
-            $product = Product::findOrFail($this->editingProductId);
-            $product->update($data);
-            $action = 'product.updated';
-            $msg = 'Product updated successfully.';
-        } else {
-            $product = Product::create($data);
-            $action = 'product.created';
-            $msg = 'Product created successfully.';
-        }
+        $msg = DB::transaction(function () use ($data) {
+            if ($this->editingProductId) {
+                $product = Product::query()->lockForUpdate()->findOrFail($this->editingProductId);
+                $product->update($data);
+                $action = 'product.updated';
+                $msg = 'Product updated successfully.';
+            } else {
+                $product = Product::create($data);
+                $action = 'product.created';
+                $msg = 'Product created successfully.';
+            }
 
-        AuditLog::create([
-            'user_id' => Auth::id(),
-            'action' => $action,
-            'subject_type' => Product::class,
-            'subject_id' => $product->id,
-            'description' => "Product {$product->name} saved",
-            'created_at' => now(),
-        ]);
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => $action,
+                'subject_type' => Product::class,
+                'subject_id' => $product->id,
+                'description' => "Product {$product->name} saved",
+                'created_at' => now(),
+            ]);
+
+            return $msg;
+        });
 
         session()->flash('success', $msg);
         $this->closeModal();

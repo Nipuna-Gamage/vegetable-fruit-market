@@ -47,7 +47,7 @@
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         @forelse($products as $prod)
             @php
-                $totalStock = $prod->batches->sum(fn($b) => (float)$b->remaining_quantity);
+                $totalStock = \App\Support\Decimal::sum($prod->batches->pluck('remaining_quantity'), 3);
             @endphp
             <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200 hover:border-emerald-400 transition flex flex-col justify-between">
                 <div>
@@ -70,12 +70,12 @@
                 <div class="border-t border-slate-100 pt-3">
                     <div class="flex justify-between items-center text-xs mb-3">
                         <span class="text-slate-500">ලබාගත හැකි තොගය:</span>
-                        <span class="font-bold text-sm {{ $totalStock <= 10 ? 'text-rose-600' : 'text-emerald-700' }}">
-                            {{ number_format($totalStock, $prod->unit->precision ?? 2) }} {{ $prod->unit->symbol }}
+                        <span class="font-bold text-sm {{ \App\Support\Decimal::lte($totalStock, '10.000', 3) ? 'text-rose-600' : 'text-emerald-700' }}">
+                            {{ \App\Support\Decimal::format($totalStock, $prod->unit->precision ?? 2) }} {{ $prod->unit->symbol }}
                         </span>
                     </div>
                     <div class="flex justify-between items-center text-xs text-slate-500 mb-3">
-                        <span>සක්‍රීය Batches: {{ $prod->batches->where('remaining_quantity', '>', 0)->count() }}</span>
+                        <span>සක්‍රීය Batches: {{ $prod->batches->filter(fn ($b) => \App\Support\Decimal::gt($b->remaining_quantity, '0.000', 3))->count() }}</span>
                     </div>
                     <button wire:click="openEditModal({{ $prod->id }})" class="w-full text-center rounded-lg border border-slate-300 hover:bg-slate-50 py-2 text-xs font-semibold text-slate-700">
                         විස්තර සංස්කරණය

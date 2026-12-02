@@ -7,35 +7,41 @@ use App\Models\Farmer;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockReceivingItem;
+use App\Support\Decimal;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class Dashboard extends Component
 {
+    public function mount(): void
+    {
+        abort_unless(Auth::user()?->can('view dashboard'), 403);
+    }
+
     public function render()
     {
-        $todaySales = Sale::whereDate('sold_at', today())
+        $todaySales = Decimal::money(Sale::whereDate('sold_at', today())
             ->where('status', 'completed')
-            ->sum('total');
+            ->sum('total'));
 
         $todayInvoices = Sale::whereDate('sold_at', today())
             ->where('status', 'completed')
             ->count();
 
-        $todayExpenses = Expense::whereDate('expense_date', today())
-            ->sum('amount');
+        $todayExpenses = Decimal::money(Expense::whereDate('expense_date', today())
+            ->sum('amount'));
 
-        // Today's COGS to calculate estimated gross profit
         $todayCompletedIds = Sale::whereDate('sold_at', today())
             ->where('status', 'completed')
             ->pluck('id');
 
-        $todayCogs = SaleItem::whereIn('sale_id', $todayCompletedIds)->sum('line_cost');
-        $todayGrossProfit = max(0, (float)$todaySales - (float)$todayCogs);
+        $todayCogs = Decimal::money(SaleItem::whereIn('sale_id', $todayCompletedIds)->sum('line_cost'));
+        $todayGrossProfit = Decimal::max('0.00', Decimal::sub($todaySales, $todayCogs, 2), 2);
 
         $lowStockBatches = StockReceivingItem::with(['product.unit', 'farmer'])
             ->whereRaw('(quantity_received - quantity_sold - quantity_damaged - quantity_returned) > 0')
             ->get()
-            ->filter(fn($b) => (float)$b->remaining_quantity <= 10)
+            ->filter(fn ($b) => Decimal::lte($b->remaining_quantity, '10.000', 3))
             ->take(8);
 
         $recentSales = Sale::with(['creator', 'items'])
@@ -44,7 +50,7 @@ class Dashboard extends Component
             ->get();
 
         $activeFarmersCount = Farmer::where('is_active', true)->count();
-        $totalFarmerBalance = Farmer::with('ledgerEntries')->get()->sum('balance');
+        $totalFarmerBalance = Decimal::sum(Farmer::with('ledgerEntries')->get()->map(fn ($f) => $f->balance), 2);
 
         return view('livewire.dashboard', [
             'todaySales' => $todaySales,

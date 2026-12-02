@@ -32,25 +32,47 @@ Route::middleware('auth')->group(function () {
         return redirect()->route('login');
     })->name('logout');
 
-    Route::get('/', Dashboard::class)->name('dashboard');
-    Route::get('/pos', CreateSale::class)->name('pos');
-    Route::get('/sales', SalesList::class)->name('sales.index');
+    Route::get('/', Dashboard::class)
+        ->middleware('permission:view dashboard')
+        ->name('dashboard');
 
-    Route::get('/farmers', FarmerList::class)->name('farmers.index');
-    Route::get('/farmers/{farmer}', FarmerLedger::class)->name('farmers.show');
-    Route::get('/farmer-payments', FarmerPayments::class)->name('farmers.payments');
+    Route::get('/pos', CreateSale::class)
+        ->middleware('permission:manage pos')
+        ->name('pos');
 
-    Route::get('/products', ProductList::class)->name('products.index');
-    Route::get('/categories-units', CategoriesUnits::class)->name('categories-units');
+    Route::get('/sales', SalesList::class)
+        ->middleware('permission:manage pos|void sales')
+        ->name('sales.index');
 
-    Route::get('/stock/receivings', ReceivingList::class)->name('stock.receivings');
-    Route::get('/stock/receivings/create', CreateReceiving::class)->name('stock.receivings.create');
-    Route::get('/stock/adjustments', StockAdjustments::class)->name('stock.adjustments');
+    Route::middleware('permission:manage farmers')->group(function () {
+        Route::get('/farmers', FarmerList::class)->name('farmers.index');
+        Route::get('/farmers/{farmer}', FarmerLedger::class)->name('farmers.show');
+    });
 
-    Route::get('/expenses', ExpenseList::class)->name('expenses.index');
-    Route::get('/reports', ReportIndex::class)->name('reports.index');
+    Route::get('/farmer-payments', FarmerPayments::class)
+        ->middleware('permission:manage farmer payments')
+        ->name('farmers.payments');
 
-    Route::middleware('role:admin')->group(function () {
+    Route::middleware('permission:manage products')->group(function () {
+        Route::get('/products', ProductList::class)->name('products.index');
+        Route::get('/categories-units', CategoriesUnits::class)->name('categories-units');
+    });
+
+    Route::middleware('permission:manage stock')->group(function () {
+        Route::get('/stock/receivings', ReceivingList::class)->name('stock.receivings');
+        Route::get('/stock/receivings/create', CreateReceiving::class)->name('stock.receivings.create');
+        Route::get('/stock/adjustments', StockAdjustments::class)->name('stock.adjustments');
+    });
+
+    Route::get('/expenses', ExpenseList::class)
+        ->middleware('permission:manage expenses')
+        ->name('expenses.index');
+
+    Route::get('/reports', ReportIndex::class)
+        ->middleware('permission:view reports')
+        ->name('reports.index');
+
+    Route::middleware('permission:manage users')->group(function () {
         Route::get('/users', UserList::class)->name('users.index');
     });
 });

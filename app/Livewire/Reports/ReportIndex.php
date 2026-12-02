@@ -5,81 +5,85 @@ namespace App\Livewire\Reports;
 use App\Models\AuditLog;
 use App\Models\Expense;
 use App\Models\Farmer;
-use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockReceivingItem;
+use App\Support\Decimal;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 class ReportIndex extends Component
 {
     public string $activeTab = 'sales';
 
-    // Date filters for sales and P&L
     public string $fromDate = '';
     public string $toDate = '';
 
-    // Audit logs filter
     public string $auditSearch = '';
     public string $auditAction = '';
 
     public function mount(): void
     {
+        abort_unless(Auth::user()?->can('view reports'), 403);
         $this->fromDate = now()->startOfMonth()->toDateString();
         $this->toDate = now()->toDateString();
     }
 
     public function setTab(string $tab): void
     {
+        abort_unless(Auth::user()?->can('view reports'), 403);
         $this->activeTab = $tab;
     }
 
     public function render()
     {
-        // 1. Sales Report Data
         $salesQuery = Sale::whereDate('sold_at', '>=', $this->fromDate)
             ->whereDate('sold_at', '<=', $this->toDate);
 
         $completedSales = (clone $salesQuery)->where('status', 'completed')->get();
         $voidedSales = (clone $salesQuery)->where('status', 'voided')->get();
 
-        $totalRevenue = $completedSales->sum(fn($s) => (float)$s->total);
-        $totalSubtotal = $completedSales->sum(fn($s) => (float)$s->subtotal);
-        $totalDiscounts = $completedSales->sum(fn($s) => (float)$s->discount);
+        $totalRevenue = Decimal::sum($completedSales->pluck('total'), 2);
+        $totalSubtotal = Decimal::sum($completedSales->pluck('subtotal'), 2);
+        $totalDiscounts = Decimal::sum($completedSales->pluck('discount'), 2);
         $invoiceCount = $completedSales->count();
 
-        // Calculate Cost of Goods Sold (COGS) for completed sales
         $completedSaleIds = $completedSales->pluck('id');
-        $cogs = SaleItem::whereIn('sale_id', $completedSaleIds)->sum('line_cost');
-        $grossProfit = max(0, $totalRevenue - (float)$cogs);
-        $profitMargin = $totalRevenue > 0 ? round(($grossProfit / $totalRevenue) * 100, 1) : 0;
+        $cogs = Decimal::money(SaleItem::whereIn('sale_id', $completedSaleIds)->sum('line_cost'));
+        $grossProfit = Decimal::max('0.00', Decimal::sub($totalRevenue, $cogs, 2), 2);
+        $profitMargin = Decimal::gt($totalRevenue, '0.00', 2)
+            ? Decimal::mul(Decimal::div($grossProfit, $totalRevenue, 4), '100', 1)
+            : '0.0';
 
-        // 2. Inventory & Stock Valuation Data
         $allBatches = StockReceivingItem::with(['product.unit', 'farmer'])->get();
-        $totalStockUnits = $allBatches->sum(fn($b) => (float)$b->remaining_quantity);
-        $stockCostValuation = $allBatches->sum(fn($b) => (float)$b->remaining_quantity * (float)$b->buying_price);
-        $stockRetailValuation = $allBatches->sum(fn($b) => (float)$b->remaining_quantity * (float)$b->selling_price);
-        $lowStockBatches = $allBatches->filter(fn($b) => (float)$b->remaining_quantity > 0 && (float)$b->remaining_quantity <= 5);
+        $totalStockUnits = Decimal::sum($allBatches->pluck('remaining_quantity'), 3);
 
-        // 3. Farmer Payables Data
+        $stockCostValuation = Decimal::zero(2);
+        $stockRetailValuation = Decimal::zero(2);
+        foreach ($allBatches as $batch) {
+            $rem = $batch->remaining_quantity;
+            $stockCostValuation = Decimal::add($stockCostValuation, Decimal::mul($rem, $batch->buying_price, 2), 2);
+            $stockRetailValuation = Decimal::add($stockRetailValuation, Decimal::mul($rem, $batch->selling_price, 2), 2);
+        }
+
+        $lowStockBatches = $allBatches->filter(fn ($b) => Decimal::gt($b->remaining_quantity, '0.000', 3) && Decimal::lte($b->remaining_quantity, '5.000', 3));
+
         $farmers = Farmer::with(['ledgerEntries', 'batches', 'payments'])->get();
-        $totalFarmerDelivered = $farmers->sum('total_received');
-        $totalFarmerPaid = $farmers->sum('total_paid');
-        $totalFarmerPayable = $farmers->sum('balance');
+        $totalFarmerDelivered = Decimal::sum($farmers->map(fn ($f) => $f->total_received), 2);
+        $totalFarmerPaid = Decimal::sum($farmers->map(fn ($f) => $f->total_paid), 2);
+        $totalFarmerPayable = Decimal::sum($farmers->map(fn ($f) => $f->balance), 2);
 
-        // 4. P&L Data
-        $periodExpenses = Expense::whereDate('expense_date', '>=', $this->fromDate)
+        $periodExpenses = Decimal::money(Expense::whereDate('expense_date', '>=', $this->fromDate)
             ->whereDate('expense_date', '<=', $this->toDate)
-            ->sum('amount');
-        $netOperatingProfit = $grossProfit - (float)$periodExpenses;
+            ->sum('amount'));
+        $netOperatingProfit = Decimal::sub($grossProfit, $periodExpenses, 2);
 
-        // 5. Audit Logs
         $auditLogs = AuditLog::with('user')
             ->when($this->auditSearch, function ($q) {
-                $q->where('description', 'like', '%' . $this->auditSearch . '%')
-                  ->orWhere('action', 'like', '%' . $this->auditSearch . '%');
+                $term = '%' . trim($this->auditSearch) . '%';
+                $q->where(fn ($sub) => $sub->where('description', 'like', $term)->orWhere('action', 'like', $term));
             })
-            ->when($this->auditAction, fn($q) => $q->where('action', $this->auditAction))
+            ->when($this->auditAction, fn ($q) => $q->where('action', $this->auditAction))
             ->latest('created_at')
             ->take(50)
             ->get();

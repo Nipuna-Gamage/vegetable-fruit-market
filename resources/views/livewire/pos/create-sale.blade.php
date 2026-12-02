@@ -102,11 +102,12 @@
                             <label class="text-xs text-slate-500 block mb-0.5">මිල (Rs)</label>
                             <input type="number" min="0.01" step="0.01"
                                    wire:model.live.debounce.300ms="cart.{{ $key }}.unit_price"
-                                   class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
+                                   @readonly(!auth()->user()?->can('override pos price'))
+                                   class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none {{ !auth()->user()?->can('override pos price') ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : '' }}">
                         </div>
                     </div>
                     <div class="text-right text-xs font-bold text-slate-800 pt-1 border-t border-slate-200/60">
-                        එකතුව: Rs {{ number_format((float)$line['quantity'] * (float)$line['unit_price'], 2) }}
+                        එකතුව: Rs {{ \App\Support\Decimal::format(\App\Support\Decimal::mul(is_numeric($line['quantity'] ?? null) ? $line['quantity'] : '0', is_numeric($line['unit_price'] ?? null) ? $line['unit_price'] : '0', 2), 2) }}
                     </div>
                 </div>
             @empty
@@ -120,7 +121,7 @@
         <div class="border-t border-slate-200 pt-3 space-y-2.5">
             <div class="flex justify-between text-xs text-slate-600">
                 <span>උප එකතුව (Subtotal):</span>
-                <span class="font-medium">Rs {{ number_format($this->subtotal, 2) }}</span>
+                <span class="font-medium">Rs {{ \App\Support\Decimal::format($this->subtotal, 2) }}</span>
             </div>
             <div class="flex justify-between items-center text-xs">
                 <span class="text-slate-600">වට්ටම (Rs):</span>
@@ -131,7 +132,7 @@
 
             <div class="flex justify-between items-center text-base font-bold text-slate-900 border-t border-slate-200 pt-2">
                 <span>මුළු මුදල:</span>
-                <span class="text-emerald-700 text-lg">Rs {{ number_format($this->total, 2) }}</span>
+                <span class="text-emerald-700 text-lg">Rs {{ \App\Support\Decimal::format($this->total, 2) }}</span>
             </div>
 
             <div class="grid grid-cols-2 gap-2 text-xs pt-1">
@@ -151,10 +152,10 @@
                 </div>
             </div>
 
-            @if($this->changeAmount > 0)
+            @if(\App\Support\Decimal::gt($this->changeAmount, '0.00', 2))
                 <div class="flex justify-between text-xs bg-emerald-50 p-2 rounded border border-emerald-200 text-emerald-800 font-bold">
                     <span>ඉතිරි මුදල (Change):</span>
-                    <span>Rs {{ number_format($this->changeAmount, 2) }}</span>
+                    <span>Rs {{ \App\Support\Decimal::format($this->changeAmount, 2) }}</span>
                 </div>
             @endif
 
@@ -176,7 +177,7 @@
                 'bank' => 'බැංකු (Bank)',
                 default => 'වෙනත් (Other)',
             };
-            $tenderedDisplay = $lastTenderedAmount > 0 ? $lastTenderedAmount : (float) $lastCompletedSale->paid_amount;
+            $tenderedDisplay = \App\Support\Decimal::gt($lastTenderedAmount, '0.00', 2) ? $lastTenderedAmount : $lastCompletedSale->paid_amount;
         @endphp
         <div class="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
             <div class="print-receipt-card w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-900">
@@ -260,12 +261,12 @@
                     </div>
                     <div class="flex justify-between text-slate-700">
                         <span>ලැබුණු මුදල (Paid):</span>
-                        <span class="font-mono">Rs {{ number_format($tenderedDisplay, 2) }}</span>
+                        <span class="font-mono">Rs {{ \App\Support\Decimal::format($tenderedDisplay, 2) }}</span>
                     </div>
-                    @if($lastChangeAmount > 0)
+                    @if(\App\Support\Decimal::gt($lastChangeAmount, '0.00', 2))
                         <div class="flex justify-between font-bold text-emerald-700">
                             <span>ඉතිරි මුදල (Change):</span>
-                            <span class="font-mono">Rs {{ number_format($lastChangeAmount, 2) }}</span>
+                            <span class="font-mono">Rs {{ \App\Support\Decimal::format($lastChangeAmount, 2) }}</span>
                         </div>
                     @endif
                     @if((float)$lastCompletedSale->balance_amount > 0)

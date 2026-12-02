@@ -27,12 +27,14 @@ class SalesList extends Component
 
     public function mount(): void
     {
+        abort_unless(Auth::user()?->canAny(['manage pos', 'void sales']), 403);
         $this->fromDate = now()->subDays(7)->toDateString();
         $this->toDate = now()->toDateString();
     }
 
     public function viewSale(int $saleId): void
     {
+        abort_unless(Auth::user()?->canAny(['manage pos', 'void sales']), 403);
         $this->selectedSaleId = $saleId;
         $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy'])->find($saleId);
         $this->showDetailsModal = true;
@@ -46,6 +48,7 @@ class SalesList extends Component
 
     public function openVoidModal(int $saleId): void
     {
+        abort_unless(Auth::user()?->can('void sales'), 403, 'Unauthorized to void sales.');
         $this->voidSaleId = $saleId;
         $this->voidReason = '';
         $this->showVoidModal = true;
@@ -60,17 +63,15 @@ class SalesList extends Component
 
     public function confirmVoid(SalesService $salesService): void
     {
+        abort_unless(Auth::user()?->can('void sales'), 403, 'Unauthorized to void sales.');
+
         $this->validate([
             'voidReason' => 'required|min:4|string|max:500',
         ]);
 
-        if (!Auth::user()->can('void sales') && !Auth::user()->hasAnyRole(['admin', 'manager'])) {
-            abort(403, 'Unauthorized to void sales.');
-        }
-
         try {
             $salesService->void($this->voidSaleId, Auth::id(), $this->voidReason);
-            session()->flash('success', 'Sale successfully voided. Stock has been restored.');
+            session()->flash('success', 'Sale successfully voided. Stock and payments have been reversed.');
             $this->closeVoidModal();
             if ($this->selectedSale && $this->selectedSale->id === $this->voidSaleId) {
                 $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy'])->find($this->voidSaleId);

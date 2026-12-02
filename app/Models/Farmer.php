@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Decimal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -29,20 +30,33 @@ class Farmer extends Model
         return $this->hasMany(FarmerAccountEntry::class);
     }
 
-    public function getBalanceAttribute(): float
+    public function getBalanceAttribute(): string
     {
-        $credit = (float) $this->ledgerEntries()->sum('credit');
-        $debit = (float) $this->ledgerEntries()->sum('debit');
-        return round($credit - $debit, 2);
+        $entries = $this->relationLoaded('ledgerEntries')
+            ? $this->ledgerEntries
+            : $this->ledgerEntries()->get(['debit', 'credit']);
+
+        $credit = Decimal::sum($entries->pluck('credit'), 2);
+        $debit = Decimal::sum($entries->pluck('debit'), 2);
+
+        return Decimal::sub($credit, $debit, 2);
     }
 
-    public function getTotalReceivedAttribute(): float
+    public function getTotalReceivedAttribute(): string
     {
-        return (float) $this->ledgerEntries()->where('entry_type', 'receiving')->sum('credit');
+        $entries = $this->relationLoaded('ledgerEntries')
+            ? $this->ledgerEntries->where('entry_type', 'receiving')
+            : $this->ledgerEntries()->where('entry_type', 'receiving')->get(['credit']);
+
+        return Decimal::sum($entries->pluck('credit'), 2);
     }
 
-    public function getTotalPaidAttribute(): float
+    public function getTotalPaidAttribute(): string
     {
-        return (float) $this->payments()->sum('amount');
+        $payments = $this->relationLoaded('payments')
+            ? $this->payments
+            : $this->payments()->get(['amount']);
+
+        return Decimal::sum($payments->pluck('amount'), 2);
     }
 }

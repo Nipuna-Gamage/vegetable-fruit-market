@@ -54,25 +54,34 @@
 
             <!-- Scrollable Middle Navigation Links -->
             <nav class="app-sidebar-nav px-4 py-3 space-y-1 text-sm font-medium">
+                @can('view dashboard')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('dashboard') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('dashboard') }}">
                     <span>📊</span> මුල් පිටුව
                 </a>
+                @endcan
 
+                @can('manage pos')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('pos') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('pos') }}">
                     <span>💳</span> බිල්පත් / POS
                 </a>
+                @endcan
 
+                @canany(['manage pos', 'void sales'])
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('sales.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('sales.index') }}">
                     <span>🧾</span> විකුණුම් සහ බිල්පත්
                 </a>
+                @endcanany
 
+                @canany(['manage stock', 'manage products'])
                 <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                     තොග සහ භාණ්ඩ
                 </div>
+                @endcanany
 
+                @can('manage stock')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.receivings*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('stock.receivings') }}">
                     <span>📦</span> තොග ලබාගැනීම් (GRN)
@@ -82,37 +91,50 @@
                    href="{{ route('stock.adjustments') }}">
                     <span>⚠️</span> තොග ගැලපීම්
                 </a>
+                @endcan
 
+                @can('manage products')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('products.*') || request()->routeIs('categories-units') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('products.index') }}">
                     <span>🥕</span> භාණ්ඩ නාමාවලිය
                 </a>
+                @endcan
 
+                @canany(['manage farmers', 'manage farmer payments', 'manage expenses', 'view reports'])
                 <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                     ගොවීන් සහ මුදල්
                 </div>
+                @endcanany
 
+                @can('manage farmers')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('farmers.index') || request()->routeIs('farmers.show') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('farmers.index') }}">
                     <span>🧑‍🌾</span> ගොවීන් සහ ගිණුම්
                 </a>
+                @endcan
 
+                @can('manage farmer payments')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('farmers.payments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('farmers.payments') }}">
                     <span>💸</span> ගොවි ගෙවීම්
                 </a>
+                @endcan
 
+                @can('manage expenses')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('expenses.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('expenses.index') }}">
                     <span>📉</span> වියදම්
                 </a>
+                @endcan
 
+                @can('view reports')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('reports.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('reports.index') }}">
                     <span>📈</span> වාර්තා සහ විශ්ලේෂණ
                 </a>
+                @endcan
 
-                @hasrole('admin')
+                @can('manage users')
                     <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                         පරිපාලනය
                     </div>
@@ -120,7 +142,7 @@
                        href="{{ route('users.index') }}">
                         <span>👥</span> පරිශීලකයින්
                     </a>
-                @endhasrole
+                @endcan
             </nav>
 
             <!-- Fixed Bottom User Info & Logout -->

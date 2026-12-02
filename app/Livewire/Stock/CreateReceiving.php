@@ -5,6 +5,7 @@ namespace App\Livewire\Stock;
 use App\Models\Farmer;
 use App\Models\Product;
 use App\Services\StockService;
+use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -18,24 +19,24 @@ class CreateReceiving extends Component
 
     public function mount(): void
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
         $this->reference_no = 'GRN-' . now()->format('ymd-His');
         $this->received_at = now()->format('Y-m-d\TH:i');
-
-        // Add 1 default empty item line
         $this->addItemLine();
     }
 
     public function addItemLine(): void
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
         $firstFarmer = Farmer::where('is_active', true)->first()?->id;
         $firstProduct = Product::where('is_active', true)->first()?->id;
 
         $this->items[] = [
             'farmer_id' => $firstFarmer,
             'product_id' => $firstProduct,
-            'quantity_received' => 10,
-            'buying_price' => 100,
-            'selling_price' => 140,
+            'quantity_received' => '10.000',
+            'buying_price' => '100.00',
+            'selling_price' => '140.00',
         ];
     }
 
@@ -45,18 +46,32 @@ class CreateReceiving extends Component
         $this->items = array_values($this->items);
     }
 
-    public function getTotalCostProperty(): float
+    public function getTotalCostProperty(): string
     {
-        return round(array_sum(array_map(fn($i) => (float)$i['quantity_received'] * (float)$i['buying_price'], $this->items)), 2);
+        $sum = Decimal::zero(2);
+        foreach ($this->items as $i) {
+            $qty = is_numeric($i['quantity_received'] ?? null) ? $i['quantity_received'] : '0';
+            $cost = is_numeric($i['buying_price'] ?? null) ? $i['buying_price'] : '0';
+            $sum = Decimal::add($sum, Decimal::mul($qty, $cost, 2), 2);
+        }
+        return $sum;
     }
 
-    public function getTotalRetailProperty(): float
+    public function getTotalRetailProperty(): string
     {
-        return round(array_sum(array_map(fn($i) => (float)$i['quantity_received'] * (float)$i['selling_price'], $this->items)), 2);
+        $sum = Decimal::zero(2);
+        foreach ($this->items as $i) {
+            $qty = is_numeric($i['quantity_received'] ?? null) ? $i['quantity_received'] : '0';
+            $sell = is_numeric($i['selling_price'] ?? null) ? $i['selling_price'] : '0';
+            $sum = Decimal::add($sum, Decimal::mul($qty, $sell, 2), 2);
+        }
+        return $sum;
     }
 
     public function saveReceiving(StockService $stockService)
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
+
         $this->validate([
             'reference_no' => 'required|string|max:50|unique:stock_receivings,reference_no',
             'received_at' => 'required|date',

@@ -51,8 +51,8 @@
                 <div class="border-t border-slate-100 pt-3">
                     <div class="flex justify-between items-center text-xs mb-3">
                         <span class="text-slate-500">ගෙවිය යුතු ශේෂය:</span>
-                        <span class="font-bold text-sm {{ $farmer->balance > 0 ? 'text-rose-600' : 'text-emerald-700' }}">
-                            Rs {{ number_format($farmer->balance, 2) }}
+                        <span class="font-bold text-sm {{ \App\Support\Decimal::gt($farmer->balance, '0.00', 2) ? 'text-rose-600' : 'text-emerald-700' }}">
+                            Rs {{ \App\Support\Decimal::format($farmer->balance, 2) }}
                         </span>
                     </div>
                     <div class="flex gap-2">

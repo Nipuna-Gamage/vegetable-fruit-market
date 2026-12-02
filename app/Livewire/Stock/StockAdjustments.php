@@ -16,15 +16,21 @@ class StockAdjustments extends Component
     public bool $showModal = false;
     public ?int $batch_id = null;
     public string $type = 'damaged';
-    public float $quantity = 1.0;
+    public string $quantity = '1.000';
     public string $reason = '';
     public string $batchSearch = '';
 
+    public function mount(): void
+    {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
+    }
+
     public function openModal(): void
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
         $this->reset(['batch_id', 'reason', 'batchSearch']);
         $this->type = 'damaged';
-        $this->quantity = 1.0;
+        $this->quantity = '1.000';
         $this->showModal = true;
     }
 
@@ -35,11 +41,14 @@ class StockAdjustments extends Component
 
     public function selectBatch(int $batchId): void
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
         $this->batch_id = $batchId;
     }
 
     public function saveAdjustment(StockService $stockService): void
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
+
         $this->validate([
             'batch_id' => 'required|exists:stock_receiving_items,id',
             'type' => 'required|in:damaged,returned',
@@ -65,8 +74,10 @@ class StockAdjustments extends Component
         $availableBatches = StockReceivingItem::with(['product.unit', 'farmer'])
             ->whereRaw('(quantity_received - quantity_sold - quantity_damaged - quantity_returned) > 0')
             ->when($this->batchSearch, function ($q) {
-                $q->whereHas('product', fn($p) => $p->where('name', 'like', '%' . $this->batchSearch . '%'))
-                  ->orWhereHas('farmer', fn($f) => $f->where('name', 'like', '%' . $this->batchSearch . '%'));
+                $term = '%' . trim($this->batchSearch) . '%';
+                $q->where(fn ($sub) => $sub
+                    ->whereHas('product', fn ($p) => $p->where('name', 'like', $term))
+                    ->orWhereHas('farmer', fn ($f) => $f->where('name', 'like', $term)));
             })
             ->latest()
             ->take(15)

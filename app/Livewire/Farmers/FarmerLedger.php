@@ -5,6 +5,7 @@ namespace App\Livewire\Farmers;
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
 use App\Services\FarmerPaymentService;
+use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -13,20 +14,24 @@ class FarmerLedger extends Component
     public Farmer $farmer;
 
     public bool $showPaymentModal = false;
-    public float $paymentAmount = 0.0;
+    public string $paymentAmount = '0.00';
     public string $paymentMethod = 'cash';
+    public bool $isAdvance = false;
     public string $paymentReference = '';
     public string $paymentNotes = '';
 
     public function mount(Farmer $farmer): void
     {
+        abort_unless(Auth::user()?->can('manage farmers'), 403);
         $this->farmer = $farmer->load(['batches.product.unit', 'payments', 'ledgerEntries']);
     }
 
     public function openPaymentModal(): void
     {
-        $this->paymentAmount = max(0, $this->farmer->balance);
+        abort_unless(Auth::user()?->can('manage farmer payments'), 403);
+        $this->paymentAmount = Decimal::max('0.00', $this->farmer->balance, 2);
         $this->paymentMethod = 'cash';
+        $this->isAdvance = false;
         $this->paymentReference = '';
         $this->paymentNotes = '';
         $this->showPaymentModal = true;
@@ -39,9 +44,12 @@ class FarmerLedger extends Component
 
     public function submitPayment(FarmerPaymentService $paymentService): void
     {
+        abort_unless(Auth::user()?->can('manage farmer payments'), 403);
+
         $this->validate([
             'paymentAmount' => 'required|numeric|min:1',
             'paymentMethod' => 'required|in:cash,bank,cheque,other',
+            'isAdvance' => 'boolean',
             'paymentReference' => 'nullable|string|max:100',
             'paymentNotes' => 'nullable|string|max:500',
         ]);
@@ -51,6 +59,7 @@ class FarmerLedger extends Component
                 'farmer_id' => $this->farmer->id,
                 'amount' => $this->paymentAmount,
                 'method' => $this->paymentMethod,
+                'is_advance' => $this->isAdvance,
                 'reference' => $this->paymentReference,
                 'notes' => $this->paymentNotes,
                 'paid_at' => now(),

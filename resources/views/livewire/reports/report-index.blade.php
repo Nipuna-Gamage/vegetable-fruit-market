@@ -47,22 +47,22 @@
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">මුළු විකුණුම් ආදායම</p>
-                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($totalRevenue, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($totalRevenue, 2) }}</p>
                     <p class="text-xs text-slate-400 mt-1">සම්පූර්ණ බිල්පත් {{ $invoiceCount }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">විකුණූ භාණ්ඩවල ගැනුම් පිරිවැය (COGS)</p>
-                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format((float)$cogs, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($cogs, 2) }}</p>
                     <p class="text-xs text-slate-400 mt-1">Batch ගැනුම් මිල පදනම</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">දළ වෙළඳ ලාභය</p>
-                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($grossProfit, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($grossProfit, 2) }}</p>
                     <p class="text-xs text-emerald-600 mt-1 font-semibold">{{ $profitMargin }}% ලාභ ආන්තිකය</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">දුන් වට්ටම්</p>
-                    <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ number_format($totalDiscounts, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ \App\Support\Decimal::format($totalDiscounts, 2) }}</p>
                     <p class="text-xs text-slate-400 mt-1">Void කළ බිල්පත්: {{ $voidedSales->count() }}</p>
                 </div>
             </div>
@@ -114,18 +114,18 @@
             <div class="grid gap-4 sm:grid-cols-3">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">පවතින තොගයේ ගැනුම් වටිනාකම (Cost)</p>
-                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format($stockCostValuation, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($stockCostValuation, 2) }}</p>
                     <p class="text-xs text-slate-400 mt-1">තොග සඳහා ආයෝජිත ප්‍රාග්ධනය</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">පවතින තොගයේ විකුණුම් වටිනාකම (Retail)</p>
-                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($stockRetailValuation, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($stockRetailValuation, 2) }}</p>
                     <p class="text-xs text-emerald-600 mt-1 font-semibold">සම්පූර්ණ විකුණුමෙන් අපේක්ෂිත ආදායම</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">අපේක්ෂිත තොග ලාභය</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">
-                        Rs {{ number_format(max(0, $stockRetailValuation - $stockCostValuation), 2) }}
+                        Rs {{ \App\Support\Decimal::format(\App\Support\Decimal::max('0.00', \App\Support\Decimal::sub($stockRetailValuation, $stockCostValuation, 2), 2), 2) }}
                     </p>
                     <p class="text-xs text-slate-400 mt-1">අඩු තොග Batches {{ count($lowStockBatches) }}</p>
                 </div>
@@ -152,19 +152,19 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach($allBatches as $batch)
                                 @php
-                                    $rem = (float)$batch->remaining_quantity;
-                                    $batchVal = $rem * (float)$batch->buying_price;
+                                    $rem = $batch->remaining_quantity;
+                                    $batchVal = \App\Support\Decimal::mul($rem, $batch->buying_price, 2);
                                 @endphp
-                                <tr class="hover:bg-slate-50 {{ $rem <= 0 ? 'opacity-50 bg-slate-50' : '' }}">
+                                <tr class="hover:bg-slate-50 {{ \App\Support\Decimal::lte($rem, '0.000', 3) ? 'opacity-50 bg-slate-50' : '' }}">
                                     <td class="p-3 font-mono font-semibold">#{{ $batch->id }}</td>
                                     <td class="p-3 font-medium text-slate-900">{{ $batch->product->name }}</td>
                                     <td class="p-3 text-slate-600">{{ $batch->farmer->name }}</td>
-                                    <td class="p-3 text-right font-bold {{ $rem <= 5 && $rem > 0 ? 'text-amber-600' : ($rem <= 0 ? 'text-slate-400' : 'text-emerald-700') }}">
+                                    <td class="p-3 text-right font-bold {{ \App\Support\Decimal::lte($rem, '5.000', 3) && \App\Support\Decimal::gt($rem, '0.000', 3) ? 'text-amber-600' : (\App\Support\Decimal::lte($rem, '0.000', 3) ? 'text-slate-400' : 'text-emerald-700') }}">
                                         {{ $batch->remaining_quantity }} {{ $batch->product->unit->symbol }}
                                     </td>
-                                    <td class="p-3 text-right">Rs {{ number_format((float)$batch->buying_price, 2) }}</td>
-                                    <td class="p-3 text-right font-medium">Rs {{ number_format((float)$batch->selling_price, 2) }}</td>
-                                    <td class="p-3 text-right font-bold text-slate-900">Rs {{ number_format($batchVal, 2) }}</td>
+                                    <td class="p-3 text-right">Rs {{ \App\Support\Decimal::format($batch->buying_price, 2) }}</td>
+                                    <td class="p-3 text-right font-medium">Rs {{ \App\Support\Decimal::format($batch->selling_price, 2) }}</td>
+                                    <td class="p-3 text-right font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($batchVal, 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -180,16 +180,16 @@
             <div class="grid gap-4 sm:grid-cols-3">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">මුළු සැපයුම් වටිනාකම</p>
-                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format($totalFarmerDelivered, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($totalFarmerDelivered, 2) }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">ගොවීන්ට ගෙවූ මුළු මුදල</p>
-                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($totalFarmerPaid, 2) }}</p>
+                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($totalFarmerPaid, 2) }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු මුළු ශේෂය</p>
-                    <p class="mt-2 text-2xl font-bold {{ $totalFarmerPayable > 0 ? 'text-rose-600' : 'text-slate-900' }}">
-                        Rs {{ number_format($totalFarmerPayable, 2) }}
+                    <p class="mt-2 text-2xl font-bold {{ \App\Support\Decimal::gt($totalFarmerPayable, '0.00', 2) ? 'text-rose-600' : 'text-slate-900' }}">
+                        Rs {{ \App\Support\Decimal::format($totalFarmerPayable, 2) }}
                     </p>
                 </div>
             </div>
@@ -212,10 +212,10 @@
                                 <tr class="hover:bg-slate-50">
                                     <td class="p-3 font-semibold text-slate-900">{{ $f->name }}</td>
                                     <td class="p-3 text-slate-600">{{ $f->phone ?? '-' }}</td>
-                                    <td class="p-3 text-right">Rs {{ number_format($f->total_received, 2) }}</td>
-                                    <td class="p-3 text-right text-emerald-700 font-medium">Rs {{ number_format($f->total_paid, 2) }}</td>
-                                    <td class="p-3 text-right font-bold {{ $f->balance > 0 ? 'text-rose-600' : 'text-slate-900' }}">
-                                        Rs {{ number_format($f->balance, 2) }}
+                                    <td class="p-3 text-right">Rs {{ \App\Support\Decimal::format($f->total_received, 2) }}</td>
+                                    <td class="p-3 text-right text-emerald-700 font-medium">Rs {{ \App\Support\Decimal::format($f->total_paid, 2) }}</td>
+                                    <td class="p-3 text-right font-bold {{ \App\Support\Decimal::gt($f->balance, '0.00', 2) ? 'text-rose-600' : 'text-slate-900' }}">
+                                        Rs {{ \App\Support\Decimal::format($f->balance, 2) }}
                                     </td>
                                     <td class="p-3 text-right">
                                         <a href="{{ route('farmers.show', $f->id) }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
@@ -238,24 +238,24 @@
             <div class="space-y-3 text-sm">
                 <div class="flex justify-between py-1">
                     <span class="text-slate-700 font-medium">විකුණුම් ආදායම (සම්පූර්ණ බිල්පත්)</span>
-                    <span class="font-bold text-slate-900">Rs {{ number_format($totalRevenue, 2) }}</span>
+                    <span class="font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($totalRevenue, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-1 text-slate-600 pl-4">
                     <span>අඩු කරන්න: විකුණූ භාණ්ඩවල ගැනුම් පිරිවැය (COGS)</span>
-                    <span class="text-rose-600">- Rs {{ number_format((float)$cogs, 2) }}</span>
+                    <span class="text-rose-600">- Rs {{ \App\Support\Decimal::format($cogs, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-2 border-t border-b font-bold text-base bg-slate-50 px-3 rounded">
                     <span>දළ ලාභය (Gross Profit)</span>
-                    <span class="text-emerald-700">Rs {{ number_format($grossProfit, 2) }}</span>
+                    <span class="text-emerald-700">Rs {{ \App\Support\Decimal::format($grossProfit, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-1 text-slate-600 pl-4">
                     <span>අඩු කරන්න: මෙහෙයුම් වියදම් (විදුලි, ප්‍රවාහන, වැටුප් ආදිය)</span>
-                    <span class="text-rose-600">- Rs {{ number_format((float)$periodExpenses, 2) }}</span>
+                    <span class="text-rose-600">- Rs {{ \App\Support\Decimal::format($periodExpenses, 2) }}</span>
                 </div>
                 <div class="flex justify-between py-3 border-t-2 border-slate-900 font-bold text-lg bg-emerald-50 px-3 rounded">
                     <span class="text-slate-900">ශුද්ධ මෙහෙයුම් ලාභය (Net Profit)</span>
-                    <span class="{{ $netOperatingProfit >= 0 ? 'text-emerald-700' : 'text-rose-600' }}">
-                        Rs {{ number_format($netOperatingProfit, 2) }}
+                    <span class="{{ \App\Support\Decimal::gte($netOperatingProfit, '0.00', 2) ? 'text-emerald-700' : 'text-rose-600' }}">
+                        Rs {{ \App\Support\Decimal::format($netOperatingProfit, 2) }}
                     </span>
                 </div>
             </div>

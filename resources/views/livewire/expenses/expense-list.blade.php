@@ -19,11 +19,11 @@
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">අද දින වියදම්</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format((float)$todayTotal, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($todayTotal, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">මෙම මාසයේ මුළු වියදම්</p>
-            <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ number_format((float)$monthTotal, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-rose-600">Rs {{ \App\Support\Decimal::format($monthTotal, 2) }}</p>
         </div>
     </div>
 

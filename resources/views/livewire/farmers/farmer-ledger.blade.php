@@ -7,9 +7,11 @@
             <h1 class="text-2xl font-bold text-slate-800 mt-1">{{ $farmer->name }} - ගොවි ගිණුම සහ ලෙජරය</h1>
             <p class="text-sm text-slate-500">දුරකථන: {{ $farmer->phone ?? 'N/A' }} · NIC: {{ $farmer->nic ?? 'N/A' }} · {{ $farmer->address ?? '' }}</p>
         </div>
+        @can('manage farmer payments')
         <button wire:click="openPaymentModal" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">
             + ගොවියාට මුදල් ගෙවන්න
         </button>
+        @endcan
     </div>
 
     @if (session()->has('success'))
@@ -22,16 +24,16 @@
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">මුළු සැපයුම් වටිනාකම (Credit)</p>
-            <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ number_format($farmer->total_received, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($farmer->total_received, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">ගෙවූ මුළු මුදල (Debit)</p>
-            <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ number_format($farmer->total_paid, 2) }}</p>
+            <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($farmer->total_paid, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
             <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ශේෂය</p>
-            <p class="mt-2 text-2xl font-bold {{ $farmer->balance > 0 ? 'text-rose-600' : 'text-slate-900' }}">
-                Rs {{ number_format($farmer->balance, 2) }}
+            <p class="mt-2 text-2xl font-bold {{ \App\Support\Decimal::gt($farmer->balance, '0.00', 2) ? 'text-rose-600' : 'text-slate-900' }}">
+                Rs {{ \App\Support\Decimal::format($farmer->balance, 2) }}
             </p>
         </div>
     </div>
@@ -132,13 +134,21 @@
                 <form wire:submit.prevent="submitPayment" class="space-y-3">
                     <div class="rounded-lg bg-slate-50 p-3 text-xs flex justify-between">
                         <span class="text-slate-600">වත්මන් ශේෂය:</span>
-                        <span class="font-bold text-rose-700">Rs {{ number_format($farmer->balance, 2) }}</span>
+                        <span class="font-bold text-rose-700">Rs {{ \App\Support\Decimal::format($farmer->balance, 2) }}</span>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවන මුදල (Rs) *</label>
                         <input type="number" step="0.01" min="1" wire:model="paymentAmount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('paymentAmount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
+                    @can('allow farmer advance')
+                    <div class="flex items-center gap-2 pt-1">
+                        <label class="flex items-center text-xs text-amber-800 font-medium cursor-pointer">
+                            <input type="checkbox" wire:model="isAdvance" class="rounded border-slate-300 text-amber-600 mr-2">
+                            අත්තිකාරම් ගෙවීමක් ලෙස අනුමත කරන්න (Advance Payment)
+                        </label>
+                    </div>
+                    @endcan
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ ක්‍රමය *</label>

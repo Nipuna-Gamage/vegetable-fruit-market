@@ -94,7 +94,7 @@
                         <select wire:model.live="farmer_id" wire:change="onFarmerChange" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                             <option value="">-- ගොවියා තෝරන්න --</option>
                             @foreach($allFarmers as $f)
-                                <option value="{{ $f->id }}">{{ $f->name }} (ශේෂය: Rs {{ number_format($f->balance, 2) }})</option>
+                                <option value="{{ $f->id }}">{{ $f->name }} (ශේෂය: Rs {{ \App\Support\Decimal::format($f->balance, 2) }})</option>
                             @endforeach
                         </select>
                         @error('farmer_id') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
@@ -104,6 +104,14 @@
                         <input type="number" step="0.01" min="1" wire:model="amount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('amount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
+                    @can('allow farmer advance')
+                    <div class="flex items-center gap-2 pt-1">
+                        <label class="flex items-center text-xs text-amber-800 font-medium cursor-pointer">
+                            <input type="checkbox" wire:model="is_advance" class="rounded border-slate-300 text-amber-600 mr-2">
+                            අත්තිකාරම් ගෙවීමක් ලෙස අනුමත කරන්න (Advance Payment)
+                        </label>
+                    </div>
+                    @endcan
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ ක්‍රමය *</label>

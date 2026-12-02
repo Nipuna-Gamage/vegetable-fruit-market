@@ -92,8 +92,8 @@
 
             <div class="flex justify-between items-center pt-4 border-t border-slate-200">
                 <div class="text-sm space-y-1">
-                    <p class="text-slate-600">මුළු ගැනුම් වියදම: <strong class="text-slate-900">Rs {{ number_format($this->totalCost, 2) }}</strong></p>
-                    <p class="text-slate-600">අපේක්ෂිත විකුණුම් ආදායම: <strong class="text-emerald-700">Rs {{ number_format($this->totalRetail, 2) }}</strong></p>
+                    <p class="text-slate-600">මුළු ගැනුම් වියදම: <strong class="text-slate-900">Rs {{ \App\Support\Decimal::format($this->totalCost, 2) }}</strong></p>
+                    <p class="text-slate-600">අපේක්ෂිත විකුණුම් ආදායම: <strong class="text-emerald-700">Rs {{ \App\Support\Decimal::format($this->totalRetail, 2) }}</strong></p>
                 </div>
                 <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 font-semibold text-white shadow-md disabled:opacity-50">
                     GRN සම්පූර්ණ කර සුරකින්න

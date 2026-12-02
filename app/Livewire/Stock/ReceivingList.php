@@ -3,6 +3,7 @@
 namespace App\Livewire\Stock;
 
 use App\Models\StockReceiving;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -15,8 +16,14 @@ class ReceivingList extends Component
     public ?StockReceiving $selectedGrn = null;
     public bool $showDetailsModal = false;
 
+    public function mount(): void
+    {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
+    }
+
     public function viewDetails(int $id): void
     {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
         $this->selectedGrnId = $id;
         $this->selectedGrn = StockReceiving::with(['items.farmer', 'items.product.unit'])->find($id);
         $this->showDetailsModal = true;
@@ -34,8 +41,8 @@ class ReceivingList extends Component
             ->latest('received_at');
 
         if ($this->search) {
-            $query->where('reference_no', 'like', '%' . trim($this->search) . '%')
-                  ->orWhere('notes', 'like', '%' . trim($this->search) . '%');
+            $term = '%' . trim($this->search) . '%';
+            $query->where(fn ($q) => $q->where('reference_no', 'like', $term)->orWhere('notes', 'like', $term));
         }
 
         $receivings = $query->paginate(15);
