@@ -30,23 +30,25 @@ class ReportingAndVoidTest extends TestCase
     {
         parent::setUp();
 
-        Role::firstOrCreate(['name' => 'admin']);
-        Role::firstOrCreate(['name' => 'manager']);
-        Role::firstOrCreate(['name' => 'cashier']);
+        $adminRole = Role::firstOrCreate(['name' => 'admin']);
+        $adminRole->syncPermissions(\Spatie\Permission\Models\Permission::all());
+        $managerRole = Role::firstOrCreate(['name' => 'manager']);
+        $cashierRole = Role::firstOrCreate(['name' => 'cashier']);
+        $cashierRole->syncPermissions(['view dashboard', 'manage pos']);
 
         $this->admin = User::create([
             'name' => 'Manager User',
             'email' => 'admin_void@market.com',
             'password' => bcrypt('password'),
         ]);
-        $this->admin->assignRole('admin');
+        $this->admin->assignRole($adminRole);
 
         $this->cashier = User::create([
             'name' => 'Cashier User',
             'email' => 'cashier_void@market.com',
             'password' => bcrypt('password'),
         ]);
-        $this->cashier->assignRole('cashier');
+        $this->cashier->assignRole($cashierRole);
 
         $unit = Unit::create(['name' => 'Kilogram', 'symbol' => 'kg', 'precision' => 3, 'is_active' => true]);
         $cat = Category::create(['name' => 'Vegetables', 'is_active' => true]);

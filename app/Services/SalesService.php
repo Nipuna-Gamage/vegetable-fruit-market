@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\Customer;
+use App\Models\CustomerAccountEntry;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\StockReceivingItem;
@@ -14,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class SalesService
 {
+    public function __construct(protected TreasuryService $treasury) {}
+
     /**
      * Expected line shape: batch_id, quantity, unit_price.
      * The cashier explicitly chooses each batch. Never auto-allocate stock.
@@ -115,8 +119,34 @@ class SalesService
 
             $balance = Decimal::sub($total, $paid, 2);
 
+            $customerId = !empty($data['customer_id']) ? (int) $data['customer_id'] : null;
+            $customer = null;
+            if ($customerId) {
+                $customer = Customer::query()->lockForUpdate()->findOrFail($customerId);
+                if (Decimal::gt($balance, '0.00', 2) && Decimal::gt($customer->credit_limit, '0.00', 2)) {
+                    $entries = CustomerAccountEntry::query()
+                        ->where('customer_id', $customer->id)
+                        ->lockForUpdate()
+                        ->get(['debit', 'credit']);
+
+                    $currentBal = Decimal::sub(
+                        Decimal::sum($entries->pluck('debit'), 2),
+                        Decimal::sum($entries->pluck('credit'), 2),
+                        2
+                    );
+                    $projectedBal = Decimal::add($currentBal, $balance, 2);
+
+                    if (Decimal::gt($projectedBal, $customer->credit_limit, 2)) {
+                        throw ValidationException::withMessages([
+                            'customer_id' => "Credit sale exceeds {$customer->name}'s credit limit (Rs " . Decimal::format($customer->credit_limit) . ").",
+                        ]);
+                    }
+                }
+            }
+
             $sale = Sale::create([
                 'invoice_no' => 'INV-' . now()->format('ymd-His') . '-' . random_int(100, 999),
+                'customer_id' => $customer?->id,
                 'sold_at' => now(),
                 'status' => 'completed',
                 'subtotal' => $subtotal,
@@ -145,13 +175,41 @@ class SalesService
             }
 
             if (Decimal::gt($paid, '0.00', 2)) {
-                $sale->payments()->create([
-                    'method' => $data['payment_method'] ?? 'cash',
+                $method = $data['payment_method'] ?? 'cash';
+                $payment = $sale->payments()->create([
+                    'method' => $method,
                     'entry_type' => 'payment',
                     'amount' => $paid,
                     'reference' => $data['reference'] ?? null,
                     'paid_at' => now(),
                     'received_by' => $userId,
+                ]);
+
+                $this->treasury->postPaymentMovement(
+                    $method,
+                    'in',
+                    'sale',
+                    $paid,
+                    $sale->sold_at,
+                    "Sale {$sale->invoice_no}",
+                    SalePayment::class,
+                    $payment->id,
+                    $payment->reference,
+                    $userId
+                );
+            }
+
+            if ($customer) {
+                CustomerAccountEntry::create([
+                    'customer_id' => $customer->id,
+                    'entry_type' => 'sale',
+                    'source_type' => Sale::class,
+                    'source_id' => $sale->id,
+                    'debit' => $total,
+                    'credit' => $paid,
+                    'entry_date' => now()->toDateString(),
+                    'description' => "Sale {$sale->invoice_no} (Total: Rs " . Decimal::format($total, 2) . ", Paid: Rs " . Decimal::format($paid, 2) . ")",
+                    'created_by' => $userId,
                 ]);
             }
 
@@ -164,7 +222,7 @@ class SalesService
                 'created_at' => now(),
             ]);
 
-            return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.product', 'payments', 'creator']);
+            return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.product', 'payments', 'creator', 'customer']);
         }, 3);
     }
 
@@ -225,7 +283,7 @@ class SalesService
                 $reversalAmount = Decimal::mul($payment->amount, '-1', 2);
                 $reversedTotal = Decimal::add($reversedTotal, $payment->amount, 2);
 
-                SalePayment::create([
+                $reversal = SalePayment::create([
                     'sale_id' => $sale->id,
                     'method' => $payment->method,
                     'entry_type' => 'reversal',
@@ -236,6 +294,34 @@ class SalesService
                     'voided_at' => $now,
                     'notes' => "Void reversal for {$sale->invoice_no}: {$reason}",
                     'received_by' => $userId,
+                ]);
+
+                $this->treasury->postPaymentMovement(
+                    $payment->method,
+                    'out',
+                    'sale_void',
+                    $payment->amount,
+                    $now,
+                    "Void reversal for {$sale->invoice_no}: {$reason}",
+                    SalePayment::class,
+                    $reversal->id,
+                    $payment->reference,
+                    $userId
+                );
+            }
+
+            if ($sale->customer_id) {
+                Customer::query()->lockForUpdate()->find($sale->customer_id);
+                CustomerAccountEntry::create([
+                    'customer_id' => $sale->customer_id,
+                    'entry_type' => 'void_reversal',
+                    'source_type' => Sale::class,
+                    'source_id' => $sale->id,
+                    'debit' => $sale->paid_amount,
+                    'credit' => $sale->total,
+                    'entry_date' => $now->toDateString(),
+                    'description' => "Void reversal for {$sale->invoice_no}: {$reason}",
+                    'created_by' => $userId,
                 ]);
             }
 
@@ -257,7 +343,7 @@ class SalesService
                 'created_at' => $now,
             ]);
 
-            return $sale->fresh(['items.batch.farmer', 'items.product', 'payments', 'creator', 'voidedBy']);
+            return $sale->fresh(['items.batch.farmer', 'items.product', 'payments', 'creator', 'voidedBy', 'customer']);
         }, 3);
     }
 }

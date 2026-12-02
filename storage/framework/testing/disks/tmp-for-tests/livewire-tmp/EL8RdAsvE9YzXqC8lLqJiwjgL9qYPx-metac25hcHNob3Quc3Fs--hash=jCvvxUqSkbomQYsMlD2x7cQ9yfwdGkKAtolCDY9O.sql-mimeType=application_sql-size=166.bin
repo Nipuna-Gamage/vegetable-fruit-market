@@ -1,0 +1,2 @@
+-- Test Snapshot
+INSERT INTO `categories` (`name`, `description`, `is_active`, `created_at`, `updated_at`) VALUES ('Restored Greens', 'Via backup', 1, NOW(), NOW());

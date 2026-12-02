@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class FarmerPaymentService
 {
+    public function __construct(protected TreasuryService $treasury) {}
+
     public function recordPayment(array $data, int $userId): FarmerPayment
     {
         $actor = User::findOrFail($userId);
@@ -79,6 +81,19 @@ class FarmerPaymentService
                 'description' => "{$label} of Rs " . Decimal::format($amount, 2) . " via " . strtoupper($payment->method) . ($payment->reference ? " (Ref: {$payment->reference})" : ""),
                 'created_by' => $userId,
             ]);
+
+            $this->treasury->postPaymentMovement(
+                $payment->method,
+                'out',
+                'farmer_payment',
+                $amount,
+                $payment->paid_at,
+                "{$label} to farmer {$farmer->name}",
+                FarmerPayment::class,
+                $payment->id,
+                $payment->reference,
+                $userId
+            );
 
             AuditLog::create([
                 'user_id' => $userId,

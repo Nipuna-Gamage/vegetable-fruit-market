@@ -119,6 +119,16 @@
 
         <!-- Summary & Checkout Controls -->
         <div class="border-t border-slate-200 pt-3 space-y-2.5">
+            <div>
+                <label class="block text-xs text-slate-600 mb-1">ගැනුම්කරු (විකල්ප / Optional)</label>
+                <select wire:model="customerId" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
+                    <option value="">සාමාන්‍ය පාරිභෝගිකයා (Walk-in)</option>
+                    @foreach($customers as $c)
+                        <option value="{{ $c->id }}">{{ $c->name }}{{ $c->phone ? ' (' . $c->phone . ')' : '' }}</option>
+                    @endforeach
+                </select>
+                @error('customerId') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+            </div>
             <div class="flex justify-between text-xs text-slate-600">
                 <span>උප එකතුව (Subtotal):</span>
                 <span class="font-medium">Rs {{ \App\Support\Decimal::format($this->subtotal, 2) }}</span>
@@ -202,6 +212,12 @@
                         <span class="text-slate-500">කැෂියර්:</span>
                         <span class="text-slate-800">{{ $lastCompletedSale->creator->name ?? auth()->user()?->name ?? 'Cashier' }}</span>
                     </div>
+                    @if($lastCompletedSale->customer)
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">ගැනුම්කරු:</span>
+                        <span class="text-slate-800 font-medium">{{ $lastCompletedSale->customer->name }}</span>
+                    </div>
+                    @endif
                     <div class="flex justify-between gap-2">
                         <span class="text-slate-500">ගෙවීමේ ක්‍රමය:</span>
                         <span class="text-slate-800">{{ $paymentMethodLabel }}</span>

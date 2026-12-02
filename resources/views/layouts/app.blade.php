@@ -100,11 +100,18 @@
                 </a>
                 @endcan
 
-                @canany(['manage farmers', 'manage farmer payments', 'manage expenses', 'view reports'])
+                @canany(['manage farmers', 'manage farmer payments', 'manage expenses', 'view reports', 'view customers'])
                 <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                     ගොවීන් සහ මුදල්
                 </div>
                 @endcanany
+
+                @can('view customers')
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('customers.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('customers.index') }}">
+                    <span>🛍️</span> ගැනුම්කරුවන්
+                </a>
+                @endcan
 
                 @can('manage farmers')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('farmers.index') || request()->routeIs('farmers.show') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
@@ -127,6 +134,27 @@
                 </a>
                 @endcan
 
+                @can('manage cash book')
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('cash-book') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('cash-book') }}">
+                    <span>💵</span> මුදල් පොත (Cash Book)
+                </a>
+                @endcan
+
+                @can('close daily cash')
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('cash-closing') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('cash-closing') }}">
+                    <span>🔒</span> දෛනික මුදල් පියවීම
+                </a>
+                @endcan
+
+                @can('manage bank register')
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('bank-register') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('bank-register') }}">
+                    <span>🏦</span> බැංකු ගෙවීම් ලේඛනය
+                </a>
+                @endcan
+
                 @can('view reports')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('reports.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('reports.index') }}">
@@ -134,15 +162,23 @@
                 </a>
                 @endcan
 
-                @can('manage users')
+                @canany(['manage users', 'manage backups'])
                     <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
                         පරිපාලනය
                     </div>
+                    @can('manage users')
                     <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('users.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                        href="{{ route('users.index') }}">
                         <span>👥</span> පරිශීලකයින්
                     </a>
-                @endcan
+                    @endcan
+                    @can('manage backups')
+                    <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('backups.*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                       href="{{ route('backups.index') }}">
+                        <span>💾</span> දත්ත ගබඩා පිටපත් (Backup)
+                    </a>
+                    @endcan
+                @endcanany
             </nav>
 
             <!-- Fixed Bottom User Info & Logout -->

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Pos;
 
+use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockReceivingItem;
@@ -14,6 +15,7 @@ class CreateSale extends Component
 {
     public string $search = '';
     public array $cart = [];
+    public ?int $customerId = null;
     public string $discount = '0.00';
     public string $paidAmount = '0.00';
     public string $paymentMethod = 'cash';
@@ -117,6 +119,7 @@ class CreateSale extends Component
             'cart' => 'required|array|min:1',
             'cart.*.quantity' => 'required|numeric|min:0.001',
             'cart.*.unit_price' => 'required|numeric|min:0.01',
+            'customerId' => 'nullable|exists:customers,id',
             'discount' => 'required|numeric|min:0',
             'paidAmount' => 'required|numeric|min:0',
             'paymentMethod' => 'required|in:cash,card,bank,other',
@@ -154,6 +157,7 @@ class CreateSale extends Component
         try {
             $sale = $salesService->checkout([
                 'items' => $items,
+                'customer_id' => $this->customerId ?: null,
                 'discount' => $discountDec,
                 'paid_amount' => $actualPaid,
                 'payment_method' => $this->paymentMethod,
@@ -167,7 +171,7 @@ class CreateSale extends Component
             $this->lastChangeAmount = $change;
             $this->showReceiptModal = true;
             session()->flash('success', 'Sale completed: ' . $sale->invoice_no);
-            $this->reset(['cart', 'paymentReference']);
+            $this->reset(['cart', 'customerId', 'paymentReference']);
             $this->discount = '0.00';
             $this->paidAmount = '0.00';
         } catch (\Exception $e) {
@@ -187,6 +191,8 @@ class CreateSale extends Component
             ->limit(30)
             ->get();
 
-        return view('livewire.pos.create-sale', compact('products'))->layout('layouts.app');
+        $customers = Customer::where('is_active', true)->orderBy('name')->get();
+
+        return view('livewire.pos.create-sale', compact('products', 'customers'))->layout('layouts.app');
     }
 }

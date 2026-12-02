@@ -41,14 +41,14 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($receivings as $grn)
                         @php
-                            $costVal = $grn->items->sum(fn($i) => (float)$i->quantity_received * (float)$i->buying_price);
+                            $costVal = \App\Support\Decimal::sum($grn->items->map(fn ($i) => \App\Support\Decimal::mul($i->quantity_received, $i->buying_price, 2)), 2);
                         @endphp
                         <tr class="hover:bg-slate-50">
                             <td class="p-3 font-semibold text-slate-900 font-mono">{{ $grn->reference_no }}</td>
                             <td class="p-3 text-slate-600">{{ $grn->received_at->format('M d, Y h:i A') }}</td>
                             <td class="p-3 text-slate-700">{{ $grn->items->count() }} batches</td>
                             <td class="p-3 text-xs text-slate-500">{{ $grn->notes ?? '-' }}</td>
-                            <td class="p-3 text-right font-bold text-slate-900">Rs {{ number_format($costVal, 2) }}</td>
+                            <td class="p-3 text-right font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($costVal, 2) }}</td>
                             <td class="p-3 text-right">
                                 <button wire:click="viewDetails({{ $grn->id }})" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
                                     Batches බලන්න

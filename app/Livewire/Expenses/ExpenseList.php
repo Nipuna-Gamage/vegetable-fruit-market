@@ -4,6 +4,7 @@ namespace App\Livewire\Expenses;
 
 use App\Models\AuditLog;
 use App\Models\Expense;
+use App\Services\TreasuryService;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +53,7 @@ class ExpenseList extends Component
         $this->showModal = false;
     }
 
-    public function saveExpense(): void
+    public function saveExpense(TreasuryService $treasury): void
     {
         abort_unless(Auth::user()?->can('manage expenses'), 403);
 
@@ -67,7 +68,7 @@ class ExpenseList extends Component
 
         $amountDec = Decimal::money($this->amount);
 
-        DB::transaction(function () use ($amountDec) {
+        DB::transaction(function () use ($amountDec, $treasury) {
             $exp = Expense::create([
                 'expense_date' => $this->expense_date,
                 'category' => $this->category,
@@ -77,6 +78,19 @@ class ExpenseList extends Component
                 'reference' => $this->reference,
                 'created_by' => Auth::id(),
             ]);
+
+            $treasury->postPaymentMovement(
+                $this->payment_method,
+                'out',
+                'expense',
+                $amountDec,
+                $this->expense_date,
+                "Expense ({$this->category})" . ($this->description ? ": {$this->description}" : ''),
+                Expense::class,
+                $exp->id,
+                $this->reference ?: null,
+                Auth::id()
+            );
 
             AuditLog::create([
                 'user_id' => Auth::id(),

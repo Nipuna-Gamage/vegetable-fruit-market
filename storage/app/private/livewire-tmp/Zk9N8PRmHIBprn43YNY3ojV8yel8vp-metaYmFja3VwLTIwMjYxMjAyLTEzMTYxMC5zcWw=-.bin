@@ -1,0 +1,1204 @@
+/*M!999999\- enable the sandbox mode */ 
+-- MariaDB dump 10.19  Distrib 10.11.16-MariaDB, for Win64 (AMD64)
+--
+-- Host: 127.0.0.1    Database: vegetable_fruit_market
+-- ------------------------------------------------------
+-- Server version	10.11.16-MariaDB
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Table structure for table `audit_logs`
+--
+
+DROP TABLE IF EXISTS `audit_logs`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `audit_logs` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `action` varchar(255) NOT NULL,
+  `subject_type` varchar(255) DEFAULT NULL,
+  `subject_id` bigint(20) unsigned DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `audit_logs_user_id_foreign` (`user_id`),
+  KEY `audit_logs_subject_type_subject_id_index` (`subject_type`,`subject_id`),
+  CONSTRAINT `audit_logs_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `audit_logs`
+--
+
+LOCK TABLES `audit_logs` WRITE;
+/*!40000 ALTER TABLE `audit_logs` DISABLE KEYS */;
+INSERT INTO `audit_logs` VALUES
+(1,1,'sale.created','App\\Models\\Sale',1,'Invoice INV-261126-084048-304 created with total Rs 430.00',NULL,'2026-11-26 08:40:48'),
+(2,1,'sale.created','App\\Models\\Sale',2,'Invoice INV-261127-064856-510 created with total Rs 177.50',NULL,'2026-11-27 06:48:56'),
+(3,1,'stock.received','App\\Models\\StockReceiving',2,'Stock received with reference GRN-261127-065221',NULL,'2026-11-27 06:53:32'),
+(4,1,'stock.adjusted','App\\Models\\StockAdjustment',1,'Batch #10 (Red Onions) adjusted: 5 marked as damaged. Reason: ain kara',NULL,'2026-11-27 06:54:24'),
+(5,1,'stock.received','App\\Models\\StockReceiving',3,'Stock received with reference GRN-261127-065609',NULL,'2026-11-27 06:56:24'),
+(6,1,'user.created','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role cashier',NULL,'2026-11-27 07:03:53'),
+(7,1,'user.updated','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role cashier',NULL,'2026-11-27 07:04:47'),
+(8,1,'user.updated','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role manager',NULL,'2026-11-27 07:04:54'),
+(9,1,'user.updated','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role admin',NULL,'2026-11-27 07:05:00'),
+(10,1,'user.updated','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role cashier',NULL,'2026-11-27 07:05:14'),
+(11,1,'user.updated','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role manager',NULL,'2026-11-27 07:05:32'),
+(12,1,'user.updated','App\\Models\\User',4,'User Front Cashier 2 (cashier2@market.com) assigned role admin',NULL,'2026-11-27 07:05:56'),
+(13,1,'sale.created','App\\Models\\Sale',3,'Invoice INV-261202-075022-186 created with total Rs 420.00',NULL,'2026-12-02 07:50:22'),
+(14,1,'sale.created','App\\Models\\Sale',4,'Invoice INV-261202-100353-765 created with total Rs 470.00',NULL,'2026-12-02 10:03:53');
+/*!40000 ALTER TABLE `audit_logs` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `bank_transactions`
+--
+
+DROP TABLE IF EXISTS `bank_transactions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `bank_transactions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `transaction_date` datetime NOT NULL,
+  `type` varchar(255) NOT NULL,
+  `channel` varchar(255) NOT NULL,
+  `bank_name` varchar(255) DEFAULT NULL,
+  `reference` varchar(255) DEFAULT NULL,
+  `category` varchar(255) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `status` varchar(255) NOT NULL DEFAULT 'cleared',
+  `source_type` varchar(255) DEFAULT NULL,
+  `source_id` bigint(20) unsigned DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `bank_transactions_created_by_foreign` (`created_by`),
+  KEY `bank_transactions_source_type_source_id_index` (`source_type`,`source_id`),
+  KEY `bank_transactions_transaction_date_index` (`transaction_date`),
+  CONSTRAINT `bank_transactions_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `bank_transactions`
+--
+
+LOCK TABLES `bank_transactions` WRITE;
+/*!40000 ALTER TABLE `bank_transactions` DISABLE KEYS */;
+/*!40000 ALTER TABLE `bank_transactions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `cache`
+--
+
+DROP TABLE IF EXISTS `cache`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `cache` (
+  `key` varchar(255) NOT NULL,
+  `value` mediumtext NOT NULL,
+  `expiration` int(11) NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `cache`
+--
+
+LOCK TABLES `cache` WRITE;
+/*!40000 ALTER TABLE `cache` DISABLE KEYS */;
+INSERT INTO `cache` VALUES
+('vegetable_fruit_market_cache_spatie.permission.cache','a:3:{s:5:\"alias\";a:4:{s:1:\"a\";s:2:\"id\";s:1:\"b\";s:4:\"name\";s:1:\"c\";s:10:\"guard_name\";s:1:\"r\";s:5:\"roles\";}s:11:\"permissions\";a:19:{i:0;a:4:{s:1:\"a\";i:1;s:1:\"b\";s:14:\"view dashboard\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}}i:1;a:4:{s:1:\"a\";i:2;s:1:\"b\";s:10:\"manage pos\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}}i:2;a:4:{s:1:\"a\";i:3;s:1:\"b\";s:10:\"void sales\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:3;a:4:{s:1:\"a\";i:4;s:1:\"b\";s:14:\"manage farmers\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:4;a:4:{s:1:\"a\";i:5;s:1:\"b\";s:15:\"manage products\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:5;a:4:{s:1:\"a\";i:6;s:1:\"b\";s:12:\"manage stock\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:6;a:4:{s:1:\"a\";i:7;s:1:\"b\";s:22:\"manage farmer payments\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:7;a:4:{s:1:\"a\";i:8;s:1:\"b\";s:15:\"manage expenses\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:8;a:4:{s:1:\"a\";i:9;s:1:\"b\";s:12:\"view reports\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:9;a:4:{s:1:\"a\";i:10;s:1:\"b\";s:12:\"manage users\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:1:{i:0;i:1;}}i:10;a:4:{s:1:\"a\";i:11;s:1:\"b\";s:18:\"override pos price\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:11;a:4:{s:1:\"a\";i:12;s:1:\"b\";s:20:\"allow farmer advance\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:12;a:4:{s:1:\"a\";i:13;s:1:\"b\";s:14:\"export reports\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:13;a:4:{s:1:\"a\";i:14;s:1:\"b\";s:14:\"view customers\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}}i:14;a:4:{s:1:\"a\";i:15;s:1:\"b\";s:16:\"manage customers\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:3:{i:0;i:1;i:1;i:2;i:2;i:3;}}i:15;a:4:{s:1:\"a\";i:16;s:1:\"b\";s:16:\"manage cash book\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:16;a:4:{s:1:\"a\";i:17;s:1:\"b\";s:16:\"close daily cash\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:17;a:4:{s:1:\"a\";i:18;s:1:\"b\";s:20:\"manage bank register\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:2:{i:0;i:1;i:1;i:2;}}i:18;a:4:{s:1:\"a\";i:19;s:1:\"b\";s:14:\"manage backups\";s:1:\"c\";s:3:\"web\";s:1:\"r\";a:1:{i:0;i:1;}}}s:5:\"roles\";a:3:{i:0;a:3:{s:1:\"a\";i:1;s:1:\"b\";s:5:\"admin\";s:1:\"c\";s:3:\"web\";}i:1;a:3:{s:1:\"a\";i:2;s:1:\"b\";s:7:\"manager\";s:1:\"c\";s:3:\"web\";}i:2;a:3:{s:1:\"a\";i:3;s:1:\"b\";s:7:\"cashier\";s:1:\"c\";s:3:\"web\";}}}',1796298546);
+/*!40000 ALTER TABLE `cache` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `cache_locks`
+--
+
+DROP TABLE IF EXISTS `cache_locks`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `cache_locks` (
+  `key` varchar(255) NOT NULL,
+  `owner` varchar(255) NOT NULL,
+  `expiration` int(11) NOT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `cache_locks`
+--
+
+LOCK TABLES `cache_locks` WRITE;
+/*!40000 ALTER TABLE `cache_locks` DISABLE KEYS */;
+/*!40000 ALTER TABLE `cache_locks` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `cash_transactions`
+--
+
+DROP TABLE IF EXISTS `cash_transactions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `cash_transactions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `transaction_date` datetime NOT NULL,
+  `type` varchar(255) NOT NULL,
+  `category` varchar(255) NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `source_type` varchar(255) DEFAULT NULL,
+  `source_id` bigint(20) unsigned DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `cash_transactions_created_by_foreign` (`created_by`),
+  KEY `cash_transactions_source_type_source_id_index` (`source_type`,`source_id`),
+  KEY `cash_transactions_transaction_date_index` (`transaction_date`),
+  CONSTRAINT `cash_transactions_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `cash_transactions`
+--
+
+LOCK TABLES `cash_transactions` WRITE;
+/*!40000 ALTER TABLE `cash_transactions` DISABLE KEYS */;
+/*!40000 ALTER TABLE `cash_transactions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `categories`
+--
+
+DROP TABLE IF EXISTS `categories`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `categories` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `categories_name_unique` (`name`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `categories`
+--
+
+LOCK TABLES `categories` WRITE;
+/*!40000 ALTER TABLE `categories` DISABLE KEYS */;
+INSERT INTO `categories` VALUES
+(1,'Vegetables','Fresh seasonal vegetables',1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'Fruits','Local and imported fruits',1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,'Leafy Greens','Fresh green vegetables and herbs',1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(4,'Roots & Tubers','Potatoes, onions and root crops',1,'2026-11-26 03:05:48','2026-11-26 03:05:48');
+/*!40000 ALTER TABLE `categories` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `customer_account_entries`
+--
+
+DROP TABLE IF EXISTS `customer_account_entries`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `customer_account_entries` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `customer_id` bigint(20) unsigned NOT NULL,
+  `entry_type` varchar(255) NOT NULL,
+  `source_type` varchar(255) DEFAULT NULL,
+  `source_id` bigint(20) unsigned DEFAULT NULL,
+  `debit` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `credit` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `entry_date` date NOT NULL,
+  `description` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `customer_account_entries_created_by_foreign` (`created_by`),
+  KEY `customer_account_entries_customer_id_entry_date_index` (`customer_id`,`entry_date`),
+  CONSTRAINT `customer_account_entries_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `customer_account_entries_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `customer_account_entries`
+--
+
+LOCK TABLES `customer_account_entries` WRITE;
+/*!40000 ALTER TABLE `customer_account_entries` DISABLE KEYS */;
+/*!40000 ALTER TABLE `customer_account_entries` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `customer_payments`
+--
+
+DROP TABLE IF EXISTS `customer_payments`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `customer_payments` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `customer_id` bigint(20) unsigned NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `method` varchar(255) NOT NULL DEFAULT 'cash',
+  `reference` varchar(255) DEFAULT NULL,
+  `paid_at` datetime NOT NULL,
+  `notes` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `customer_payments_customer_id_foreign` (`customer_id`),
+  KEY `customer_payments_created_by_foreign` (`created_by`),
+  CONSTRAINT `customer_payments_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `customer_payments_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `customer_payments`
+--
+
+LOCK TABLES `customer_payments` WRITE;
+/*!40000 ALTER TABLE `customer_payments` DISABLE KEYS */;
+/*!40000 ALTER TABLE `customer_payments` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `customers`
+--
+
+DROP TABLE IF EXISTS `customers`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `customers` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `phone` varchar(255) DEFAULT NULL,
+  `address` text DEFAULT NULL,
+  `nic_or_br` varchar(255) DEFAULT NULL,
+  `credit_limit` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `notes` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `customers_nic_or_br_index` (`nic_or_br`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `customers`
+--
+
+LOCK TABLES `customers` WRITE;
+/*!40000 ALTER TABLE `customers` DISABLE KEYS */;
+/*!40000 ALTER TABLE `customers` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `daily_cash_closings`
+--
+
+DROP TABLE IF EXISTS `daily_cash_closings`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `daily_cash_closings` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `closing_date` date NOT NULL,
+  `opening_cash` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `cash_in` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `cash_out` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `expected_cash` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `counted_cash` decimal(12,2) NOT NULL,
+  `variance` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `notes` text DEFAULT NULL,
+  `closed_by` bigint(20) unsigned DEFAULT NULL,
+  `closed_at` datetime NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `daily_cash_closings_closing_date_unique` (`closing_date`),
+  KEY `daily_cash_closings_closed_by_foreign` (`closed_by`),
+  CONSTRAINT `daily_cash_closings_closed_by_foreign` FOREIGN KEY (`closed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `daily_cash_closings`
+--
+
+LOCK TABLES `daily_cash_closings` WRITE;
+/*!40000 ALTER TABLE `daily_cash_closings` DISABLE KEYS */;
+/*!40000 ALTER TABLE `daily_cash_closings` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `expenses`
+--
+
+DROP TABLE IF EXISTS `expenses`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `expenses` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `expense_date` date NOT NULL,
+  `category` varchar(255) NOT NULL,
+  `description` text DEFAULT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `payment_method` varchar(255) DEFAULT NULL,
+  `reference` varchar(255) DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `expenses_created_by_foreign` (`created_by`),
+  CONSTRAINT `expenses_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `expenses`
+--
+
+LOCK TABLES `expenses` WRITE;
+/*!40000 ALTER TABLE `expenses` DISABLE KEYS */;
+/*!40000 ALTER TABLE `expenses` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `farmer_account_entries`
+--
+
+DROP TABLE IF EXISTS `farmer_account_entries`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `farmer_account_entries` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `farmer_id` bigint(20) unsigned NOT NULL,
+  `entry_type` varchar(255) NOT NULL,
+  `source_type` varchar(255) DEFAULT NULL,
+  `source_id` bigint(20) unsigned DEFAULT NULL,
+  `debit` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `credit` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `entry_date` date NOT NULL,
+  `description` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `farmer_account_entries_created_by_foreign` (`created_by`),
+  KEY `farmer_account_entries_farmer_id_entry_date_index` (`farmer_id`,`entry_date`),
+  CONSTRAINT `farmer_account_entries_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `farmer_account_entries_farmer_id_foreign` FOREIGN KEY (`farmer_id`) REFERENCES `farmers` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `farmer_account_entries`
+--
+
+LOCK TABLES `farmer_account_entries` WRITE;
+/*!40000 ALTER TABLE `farmer_account_entries` DISABLE KEYS */;
+INSERT INTO `farmer_account_entries` VALUES
+(1,1,'receiving','App\\Models\\StockReceivingItem',1,0.00,21600.00,'2026-11-26','Received 120 kg of Carrots (Nuwara Eliya) (Batch #1)',1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,3,'receiving','App\\Models\\StockReceivingItem',2,0.00,14875.00,'2026-11-26','Received 85 kg of Carrots (Nuwara Eliya) (Batch #2)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(3,3,'receiving','App\\Models\\StockReceivingItem',3,0.00,28000.00,'2026-11-26','Received 200 kg of Tomatoes (Country) (Batch #3)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(4,2,'receiving','App\\Models\\StockReceivingItem',4,0.00,66000.00,'2026-11-26','Received 300 kg of Welimada Potatoes (Batch #4)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(5,4,'receiving','App\\Models\\StockReceivingItem',5,0.00,46500.00,'2026-11-26','Received 150 kg of Red Onions (Batch #5)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(6,1,'receiving','App\\Models\\StockReceivingItem',6,0.00,20250.00,'2026-11-26','Received 45 kg of Green Chillies (Batch #6)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(7,4,'receiving','App\\Models\\StockReceivingItem',7,0.00,13000.00,'2026-11-26','Received 100 kg of Ambul Banana (Batch #7)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(8,2,'receiving','App\\Models\\StockReceivingItem',8,0.00,8250.00,'2026-11-26','Received 75 kg of Red Lady Papaya (Batch #8)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(9,3,'receiving','App\\Models\\StockReceivingItem',9,0.00,2400.00,'2026-11-26','Received 60 bunch of Fresh Spinach (Gotukola) (Batch #9)',1,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(10,1,'receiving','App\\Models\\StockReceivingItem',10,0.00,1000.00,'2026-11-27','GRN GRN-261127-065221 Batch #10: 10 units @ Rs 100',1,'2026-11-27 01:23:32','2026-11-27 01:23:32'),
+(11,1,'receiving','App\\Models\\StockReceivingItem',11,0.00,1000.00,'2026-11-27','GRN GRN-261127-065609 Batch #11: 10 units @ Rs 100',1,'2026-11-27 01:26:24','2026-11-27 01:26:24');
+/*!40000 ALTER TABLE `farmer_account_entries` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `farmer_payments`
+--
+
+DROP TABLE IF EXISTS `farmer_payments`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `farmer_payments` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `farmer_id` bigint(20) unsigned NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `method` varchar(255) NOT NULL DEFAULT 'cash',
+  `is_advance` tinyint(1) NOT NULL DEFAULT 0,
+  `reference` varchar(255) DEFAULT NULL,
+  `paid_at` datetime NOT NULL,
+  `notes` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `farmer_payments_farmer_id_foreign` (`farmer_id`),
+  KEY `farmer_payments_created_by_foreign` (`created_by`),
+  CONSTRAINT `farmer_payments_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `farmer_payments_farmer_id_foreign` FOREIGN KEY (`farmer_id`) REFERENCES `farmers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `farmer_payments`
+--
+
+LOCK TABLES `farmer_payments` WRITE;
+/*!40000 ALTER TABLE `farmer_payments` DISABLE KEYS */;
+/*!40000 ALTER TABLE `farmer_payments` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `farmers`
+--
+
+DROP TABLE IF EXISTS `farmers`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `farmers` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `phone` varchar(255) DEFAULT NULL,
+  `address` text DEFAULT NULL,
+  `nic` varchar(255) DEFAULT NULL,
+  `notes` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `farmers_nic_index` (`nic`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `farmers`
+--
+
+LOCK TABLES `farmers` WRITE;
+/*!40000 ALTER TABLE `farmers` DISABLE KEYS */;
+INSERT INTO `farmers` VALUES
+(1,'Bandara Senanayake','0771234567','Keppetipola, Nuwara Eliya','198212345678',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'K. G. Sunil Wijeratne','0719876543','Welimada, Badulla','197598765432',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,'Mahinda Rathnayake','0764561234','Dambulla Agro Zone','199045612378',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(4,'Sumanadasa Perera','0753456789','Kappetipola','198834567890',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48');
+/*!40000 ALTER TABLE `farmers` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `migrations`
+--
+
+DROP TABLE IF EXISTS `migrations`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `migrations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `migration` varchar(255) NOT NULL,
+  `batch` int(11) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `migrations`
+--
+
+LOCK TABLES `migrations` WRITE;
+/*!40000 ALTER TABLE `migrations` DISABLE KEYS */;
+INSERT INTO `migrations` VALUES
+(1,'2026_01_01_000000_create_cache_table',1),
+(2,'2026_01_01_000000_create_users_table',1),
+(3,'2026_01_01_000001_create_farmers_table',1),
+(4,'2026_01_01_000002_create_product_reference_tables',1),
+(5,'2026_01_01_000003_create_stock_receivings_table',1),
+(6,'2026_01_01_000004_create_sales_tables',1),
+(7,'2026_01_01_000005_create_farmer_accounts_and_adjustments',1),
+(8,'2026_01_01_000006_create_expenses_and_audit_logs',1),
+(9,'2026_11_26_081916_create_permission_tables',1),
+(10,'2026_12_02_000001_add_reversal_and_advance_columns',2),
+(11,'2026_12_02_000002_sync_rbac_permissions',2),
+(12,'2026_12_02_000003_create_customers_and_link_sales',3),
+(13,'2026_12_02_000004_create_treasury_and_closing_tables',4);
+/*!40000 ALTER TABLE `migrations` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `model_has_permissions`
+--
+
+DROP TABLE IF EXISTS `model_has_permissions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `model_has_permissions` (
+  `permission_id` bigint(20) unsigned NOT NULL,
+  `model_type` varchar(255) NOT NULL,
+  `model_id` bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (`permission_id`,`model_id`,`model_type`),
+  KEY `model_has_permissions_model_id_model_type_index` (`model_id`,`model_type`),
+  CONSTRAINT `model_has_permissions_permission_id_foreign` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `model_has_permissions`
+--
+
+LOCK TABLES `model_has_permissions` WRITE;
+/*!40000 ALTER TABLE `model_has_permissions` DISABLE KEYS */;
+/*!40000 ALTER TABLE `model_has_permissions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `model_has_roles`
+--
+
+DROP TABLE IF EXISTS `model_has_roles`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `model_has_roles` (
+  `role_id` bigint(20) unsigned NOT NULL,
+  `model_type` varchar(255) NOT NULL,
+  `model_id` bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (`role_id`,`model_id`,`model_type`),
+  KEY `model_has_roles_model_id_model_type_index` (`model_id`,`model_type`),
+  CONSTRAINT `model_has_roles_role_id_foreign` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `model_has_roles`
+--
+
+LOCK TABLES `model_has_roles` WRITE;
+/*!40000 ALTER TABLE `model_has_roles` DISABLE KEYS */;
+INSERT INTO `model_has_roles` VALUES
+(1,'App\\Models\\User',1),
+(1,'App\\Models\\User',4),
+(2,'App\\Models\\User',2),
+(3,'App\\Models\\User',3);
+/*!40000 ALTER TABLE `model_has_roles` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `password_reset_tokens`
+--
+
+DROP TABLE IF EXISTS `password_reset_tokens`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `password_reset_tokens` (
+  `email` varchar(255) NOT NULL,
+  `token` varchar(255) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `password_reset_tokens`
+--
+
+LOCK TABLES `password_reset_tokens` WRITE;
+/*!40000 ALTER TABLE `password_reset_tokens` DISABLE KEYS */;
+/*!40000 ALTER TABLE `password_reset_tokens` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `permissions`
+--
+
+DROP TABLE IF EXISTS `permissions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `permissions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `guard_name` varchar(255) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `permissions_name_guard_name_unique` (`name`,`guard_name`)
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `permissions`
+--
+
+LOCK TABLES `permissions` WRITE;
+/*!40000 ALTER TABLE `permissions` DISABLE KEYS */;
+INSERT INTO `permissions` VALUES
+(1,'view dashboard','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'manage pos','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,'void sales','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(4,'manage farmers','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(5,'manage products','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(6,'manage stock','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(7,'manage farmer payments','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(8,'manage expenses','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(9,'view reports','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(10,'manage users','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(11,'override pos price','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(12,'allow farmer advance','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(13,'export reports','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(14,'view customers','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(15,'manage customers','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(16,'manage cash book','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(17,'close daily cash','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(18,'manage bank register','web','2026-12-02 06:14:36','2026-12-02 06:14:36'),
+(19,'manage backups','web','2026-12-02 06:14:36','2026-12-02 06:14:36');
+/*!40000 ALTER TABLE `permissions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `products`
+--
+
+DROP TABLE IF EXISTS `products`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `products` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `category_id` bigint(20) unsigned DEFAULT NULL,
+  `unit_id` bigint(20) unsigned NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `sku` varchar(255) DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `products_sku_unique` (`sku`),
+  KEY `products_category_id_foreign` (`category_id`),
+  KEY `products_unit_id_foreign` (`unit_id`),
+  KEY `products_name_is_active_index` (`name`,`is_active`),
+  CONSTRAINT `products_category_id_foreign` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `products_unit_id_foreign` FOREIGN KEY (`unit_id`) REFERENCES `units` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `products`
+--
+
+LOCK TABLES `products` WRITE;
+/*!40000 ALTER TABLE `products` DISABLE KEYS */;
+INSERT INTO `products` VALUES
+(1,1,1,'Carrots (Nuwara Eliya)','VEG-CARROT',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,1,1,'Tomatoes (Country)','VEG-TOMATO',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,4,1,'Welimada Potatoes','VEG-POTATO',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(4,4,1,'Red Onions','VEG-ONION',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(5,1,1,'Green Chillies','VEG-CHILLI',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(6,2,1,'Ambul Banana','FRU-BANANA',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(7,2,1,'Red Lady Papaya','FRU-PAPAYA',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(8,3,4,'Fresh Spinach (Gotukola)','GRN-SPINACH',NULL,1,'2026-11-26 03:05:48','2026-11-26 03:05:48');
+/*!40000 ALTER TABLE `products` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `role_has_permissions`
+--
+
+DROP TABLE IF EXISTS `role_has_permissions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `role_has_permissions` (
+  `permission_id` bigint(20) unsigned NOT NULL,
+  `role_id` bigint(20) unsigned NOT NULL,
+  PRIMARY KEY (`permission_id`,`role_id`),
+  KEY `role_has_permissions_role_id_foreign` (`role_id`),
+  CONSTRAINT `role_has_permissions_permission_id_foreign` FOREIGN KEY (`permission_id`) REFERENCES `permissions` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `role_has_permissions_role_id_foreign` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `role_has_permissions`
+--
+
+LOCK TABLES `role_has_permissions` WRITE;
+/*!40000 ALTER TABLE `role_has_permissions` DISABLE KEYS */;
+INSERT INTO `role_has_permissions` VALUES
+(1,1),
+(1,2),
+(1,3),
+(2,1),
+(2,2),
+(2,3),
+(3,1),
+(3,2),
+(4,1),
+(4,2),
+(5,1),
+(5,2),
+(6,1),
+(6,2),
+(7,1),
+(7,2),
+(8,1),
+(8,2),
+(9,1),
+(9,2),
+(10,1),
+(11,1),
+(11,2),
+(12,1),
+(12,2),
+(13,1),
+(13,2),
+(14,1),
+(14,2),
+(14,3),
+(15,1),
+(15,2),
+(15,3),
+(16,1),
+(16,2),
+(17,1),
+(17,2),
+(18,1),
+(18,2),
+(19,1);
+/*!40000 ALTER TABLE `role_has_permissions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `roles`
+--
+
+DROP TABLE IF EXISTS `roles`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `roles` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `guard_name` varchar(255) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `roles_name_guard_name_unique` (`name`,`guard_name`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `roles`
+--
+
+LOCK TABLES `roles` WRITE;
+/*!40000 ALTER TABLE `roles` DISABLE KEYS */;
+INSERT INTO `roles` VALUES
+(1,'admin','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'manager','web','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,'cashier','web','2026-11-26 03:05:48','2026-11-26 03:05:48');
+/*!40000 ALTER TABLE `roles` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `sale_items`
+--
+
+DROP TABLE IF EXISTS `sale_items`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sale_items` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `sale_id` bigint(20) unsigned NOT NULL,
+  `stock_receiving_item_id` bigint(20) unsigned NOT NULL,
+  `product_id` bigint(20) unsigned NOT NULL,
+  `quantity` decimal(12,3) NOT NULL,
+  `unit_price` decimal(12,2) NOT NULL,
+  `unit_cost` decimal(12,2) NOT NULL,
+  `line_total` decimal(12,2) NOT NULL,
+  `line_cost` decimal(12,2) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sale_items_sale_id_foreign` (`sale_id`),
+  KEY `sale_items_product_id_foreign` (`product_id`),
+  KEY `sale_items_stock_receiving_item_id_index` (`stock_receiving_item_id`),
+  CONSTRAINT `sale_items_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  CONSTRAINT `sale_items_sale_id_foreign` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`),
+  CONSTRAINT `sale_items_stock_receiving_item_id_foreign` FOREIGN KEY (`stock_receiving_item_id`) REFERENCES `stock_receiving_items` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `sale_items`
+--
+
+LOCK TABLES `sale_items` WRITE;
+/*!40000 ALTER TABLE `sale_items` DISABLE KEYS */;
+INSERT INTO `sale_items` VALUES
+(3,2,1,1,0.500,240.00,180.00,120.00,90.00,'2026-11-27 01:18:56','2026-11-27 01:18:56'),
+(4,2,2,1,0.250,230.00,175.00,57.50,43.75,'2026-11-27 01:18:56','2026-11-27 01:18:56'),
+(5,3,2,1,1.000,230.00,175.00,230.00,175.00,'2026-12-02 02:20:22','2026-12-02 02:20:22'),
+(6,3,3,2,1.000,190.00,140.00,190.00,140.00,'2026-12-02 02:20:22','2026-12-02 02:20:22'),
+(7,4,2,1,1.000,230.00,175.00,230.00,175.00,'2026-12-02 04:33:53','2026-12-02 04:33:53'),
+(8,4,1,1,1.000,240.00,180.00,240.00,180.00,'2026-12-02 04:33:53','2026-12-02 04:33:53');
+/*!40000 ALTER TABLE `sale_items` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `sale_payments`
+--
+
+DROP TABLE IF EXISTS `sale_payments`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sale_payments` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `sale_id` bigint(20) unsigned NOT NULL,
+  `method` varchar(255) NOT NULL,
+  `entry_type` varchar(255) NOT NULL DEFAULT 'payment',
+  `reversed_payment_id` bigint(20) unsigned DEFAULT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `reference` varchar(255) DEFAULT NULL,
+  `paid_at` datetime NOT NULL,
+  `voided_at` datetime DEFAULT NULL,
+  `notes` text DEFAULT NULL,
+  `received_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sale_payments_sale_id_foreign` (`sale_id`),
+  KEY `sale_payments_received_by_foreign` (`received_by`),
+  KEY `sale_payments_reversed_payment_id_foreign` (`reversed_payment_id`),
+  CONSTRAINT `sale_payments_received_by_foreign` FOREIGN KEY (`received_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sale_payments_reversed_payment_id_foreign` FOREIGN KEY (`reversed_payment_id`) REFERENCES `sale_payments` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sale_payments_sale_id_foreign` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `sale_payments`
+--
+
+LOCK TABLES `sale_payments` WRITE;
+/*!40000 ALTER TABLE `sale_payments` DISABLE KEYS */;
+INSERT INTO `sale_payments` VALUES
+(2,2,'other','payment',NULL,177.50,'','2026-11-27 06:48:56',NULL,NULL,1,'2026-11-27 01:18:56','2026-11-27 01:18:56'),
+(3,3,'cash','payment',NULL,420.00,'','2026-12-02 07:50:22',NULL,NULL,1,'2026-12-02 02:20:22','2026-12-02 02:20:22'),
+(4,4,'cash','payment',NULL,470.00,'','2026-12-02 10:03:53',NULL,NULL,1,'2026-12-02 04:33:53','2026-12-02 04:33:53');
+/*!40000 ALTER TABLE `sale_payments` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `sales`
+--
+
+DROP TABLE IF EXISTS `sales`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sales` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `invoice_no` varchar(255) NOT NULL,
+  `customer_id` bigint(20) unsigned DEFAULT NULL,
+  `sold_at` datetime NOT NULL,
+  `status` varchar(255) NOT NULL DEFAULT 'completed',
+  `subtotal` decimal(12,2) NOT NULL,
+  `discount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `total` decimal(12,2) NOT NULL,
+  `paid_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `balance_amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `notes` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `voided_at` datetime DEFAULT NULL,
+  `void_reason` text DEFAULT NULL,
+  `voided_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `sales_invoice_no_unique` (`invoice_no`),
+  KEY `sales_created_by_foreign` (`created_by`),
+  KEY `sales_voided_by_foreign` (`voided_by`),
+  KEY `sales_sold_at_status_index` (`sold_at`,`status`),
+  KEY `sales_customer_id_foreign` (`customer_id`),
+  CONSTRAINT `sales_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sales_customer_id_foreign` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `sales_voided_by_foreign` FOREIGN KEY (`voided_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `sales`
+--
+
+LOCK TABLES `sales` WRITE;
+/*!40000 ALTER TABLE `sales` DISABLE KEYS */;
+INSERT INTO `sales` VALUES
+(1,'INV-261126-084048-304',NULL,'2026-11-26 08:40:48','completed',430.00,0.00,430.00,430.00,0.00,NULL,1,NULL,NULL,NULL,'2026-11-26 03:10:48','2026-11-26 03:10:48'),
+(2,'INV-261127-064856-510',NULL,'2026-11-27 06:48:56','completed',177.50,0.00,177.50,177.50,0.00,NULL,1,NULL,NULL,NULL,'2026-11-27 01:18:56','2026-11-27 01:18:56'),
+(3,'INV-261202-075022-186',NULL,'2026-12-02 07:50:22','completed',420.00,0.00,420.00,420.00,0.00,NULL,1,NULL,NULL,NULL,'2026-12-02 02:20:22','2026-12-02 02:20:22'),
+(4,'INV-261202-100353-765',NULL,'2026-12-02 10:03:53','completed',470.00,0.00,470.00,470.00,0.00,NULL,1,NULL,NULL,NULL,'2026-12-02 04:33:53','2026-12-02 04:33:53');
+/*!40000 ALTER TABLE `sales` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `sessions`
+--
+
+DROP TABLE IF EXISTS `sessions`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `sessions` (
+  `id` varchar(255) NOT NULL,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `user_agent` text DEFAULT NULL,
+  `payload` longtext NOT NULL,
+  `last_activity` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sessions_user_id_index` (`user_id`),
+  KEY `sessions_last_activity_index` (`last_activity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `sessions`
+--
+
+LOCK TABLES `sessions` WRITE;
+/*!40000 ALTER TABLE `sessions` DISABLE KEYS */;
+INSERT INTO `sessions` VALUES
+('5Zo37hpYizn6HznjITVPE7kg5EAnqGUkGpShmZLj',1,'127.0.0.1','Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36','YTo0OntzOjY6Il90b2tlbiI7czo0MDoiQ2ZrRmF6Sk5qNGkxQVE0MzJWbTNVY2NOc1pvR2M4NXB4QVlRMUl6TyI7czo1MDoibG9naW5fd2ViXzU5YmEzNmFkZGMyYjJmOTQwMTU4MGYwMTRjN2Y1OGVhNGUzMDk4OWQiO2k6MTtzOjk6Il9wcmV2aW91cyI7YToyOntzOjM6InVybCI7czoyOToiaHR0cDovLzEyNy4wLjAuMTo4MDAwL2JhY2t1cHMiO3M6NToicm91dGUiO3M6MTM6ImJhY2t1cHMuaW5kZXgiO31zOjY6Il9mbGFzaCI7YToyOntzOjM6Im9sZCI7YTowOnt9czozOiJuZXciO2E6MDp7fX19',1796217361);
+/*!40000 ALTER TABLE `sessions` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `stock_adjustments`
+--
+
+DROP TABLE IF EXISTS `stock_adjustments`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `stock_adjustments` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `stock_receiving_item_id` bigint(20) unsigned NOT NULL,
+  `type` varchar(255) NOT NULL,
+  `quantity` decimal(12,3) NOT NULL,
+  `reason` text NOT NULL,
+  `adjusted_at` datetime NOT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `stock_adjustments_stock_receiving_item_id_foreign` (`stock_receiving_item_id`),
+  KEY `stock_adjustments_created_by_foreign` (`created_by`),
+  CONSTRAINT `stock_adjustments_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `stock_adjustments_stock_receiving_item_id_foreign` FOREIGN KEY (`stock_receiving_item_id`) REFERENCES `stock_receiving_items` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `stock_adjustments`
+--
+
+LOCK TABLES `stock_adjustments` WRITE;
+/*!40000 ALTER TABLE `stock_adjustments` DISABLE KEYS */;
+INSERT INTO `stock_adjustments` VALUES
+(1,10,'damaged',5.000,'ain kara','2026-11-27 06:54:24',1,'2026-11-27 01:24:24','2026-11-27 01:24:24');
+/*!40000 ALTER TABLE `stock_adjustments` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `stock_receiving_items`
+--
+
+DROP TABLE IF EXISTS `stock_receiving_items`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `stock_receiving_items` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `stock_receiving_id` bigint(20) unsigned NOT NULL,
+  `farmer_id` bigint(20) unsigned NOT NULL,
+  `product_id` bigint(20) unsigned NOT NULL,
+  `quantity_received` decimal(12,3) NOT NULL,
+  `quantity_sold` decimal(12,3) NOT NULL DEFAULT 0.000,
+  `quantity_damaged` decimal(12,3) NOT NULL DEFAULT 0.000,
+  `quantity_returned` decimal(12,3) NOT NULL DEFAULT 0.000,
+  `buying_price` decimal(12,2) NOT NULL,
+  `selling_price` decimal(12,2) NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `stock_receiving_items_stock_receiving_id_foreign` (`stock_receiving_id`),
+  KEY `stock_receiving_items_farmer_id_foreign` (`farmer_id`),
+  KEY `stock_receiving_items_product_id_farmer_id_index` (`product_id`,`farmer_id`),
+  CONSTRAINT `stock_receiving_items_farmer_id_foreign` FOREIGN KEY (`farmer_id`) REFERENCES `farmers` (`id`),
+  CONSTRAINT `stock_receiving_items_product_id_foreign` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  CONSTRAINT `stock_receiving_items_stock_receiving_id_foreign` FOREIGN KEY (`stock_receiving_id`) REFERENCES `stock_receivings` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `stock_receiving_items`
+--
+
+LOCK TABLES `stock_receiving_items` WRITE;
+/*!40000 ALTER TABLE `stock_receiving_items` DISABLE KEYS */;
+INSERT INTO `stock_receiving_items` VALUES
+(1,1,1,1,120.000,2.500,0.000,0.000,180.00,240.00,'2026-11-26 03:05:48','2026-12-02 04:33:53'),
+(2,1,3,1,85.000,2.250,0.000,0.000,175.00,230.00,'2026-11-26 03:05:48','2026-12-02 04:33:53'),
+(3,1,3,2,200.000,2.000,0.000,0.000,140.00,190.00,'2026-11-26 03:05:49','2026-12-02 02:20:22'),
+(4,1,2,3,300.000,0.000,0.000,0.000,220.00,290.00,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(5,1,4,4,150.000,0.000,0.000,0.000,310.00,390.00,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(6,1,1,5,45.000,0.000,0.000,0.000,450.00,600.00,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(7,1,4,6,100.000,0.000,0.000,0.000,130.00,180.00,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(8,1,2,7,75.000,0.000,0.000,0.000,110.00,160.00,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(9,1,3,8,60.000,0.000,0.000,0.000,40.00,60.00,'2026-11-26 03:05:49','2026-11-26 03:05:49'),
+(10,2,1,4,10.000,0.000,5.000,0.000,100.00,140.00,'2026-11-27 01:23:32','2026-11-27 01:24:24'),
+(11,3,1,3,10.000,0.000,0.000,0.000,100.00,140.00,'2026-11-27 01:26:24','2026-11-27 01:26:24');
+/*!40000 ALTER TABLE `stock_receiving_items` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `stock_receivings`
+--
+
+DROP TABLE IF EXISTS `stock_receivings`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `stock_receivings` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `reference_no` varchar(255) NOT NULL,
+  `received_at` datetime NOT NULL,
+  `notes` text DEFAULT NULL,
+  `created_by` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `stock_receivings_reference_no_unique` (`reference_no`),
+  KEY `stock_receivings_created_by_foreign` (`created_by`),
+  CONSTRAINT `stock_receivings_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `stock_receivings`
+--
+
+LOCK TABLES `stock_receivings` WRITE;
+/*!40000 ALTER TABLE `stock_receivings` DISABLE KEYS */;
+INSERT INTO `stock_receivings` VALUES
+(1,'GRN-261126-001','2026-11-26 02:35:48','Morning fresh vegetable harvest arrival',1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'GRN-261127-065221','2026-11-27 06:52:00','',1,'2026-11-27 01:23:32','2026-11-27 01:23:32'),
+(3,'GRN-261127-065609','2026-11-27 06:56:00','',1,'2026-11-27 01:26:24','2026-11-27 01:26:24');
+/*!40000 ALTER TABLE `stock_receivings` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `units`
+--
+
+DROP TABLE IF EXISTS `units`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `units` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `symbol` varchar(255) NOT NULL,
+  `precision` tinyint(3) unsigned NOT NULL DEFAULT 3,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `units_symbol_unique` (`symbol`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `units`
+--
+
+LOCK TABLES `units` WRITE;
+/*!40000 ALTER TABLE `units` DISABLE KEYS */;
+INSERT INTO `units` VALUES
+(1,'Kilogram','kg',3,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'Gram','g',1,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,'Pieces','pcs',0,1,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(4,'Bunch','bunch',0,1,'2026-11-26 03:05:48','2026-11-26 03:05:48');
+/*!40000 ALTER TABLE `units` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Table structure for table `users`
+--
+
+DROP TABLE IF EXISTS `users`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `users` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `email_verified_at` timestamp NULL DEFAULT NULL,
+  `password` varchar(255) NOT NULL,
+  `remember_token` varchar(100) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `users_email_unique` (`email`)
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `users`
+--
+
+LOCK TABLES `users` WRITE;
+/*!40000 ALTER TABLE `users` DISABLE KEYS */;
+INSERT INTO `users` VALUES
+(1,'System Admin','admin@market.com',NULL,'$2y$12$ACTo//XYdisdAjNU44NW/u2y3RTjowVQrQmOHjQ5SgmY8o6BMTgFW','39T5aFx2K6AwpM1PzjaKz60LkyGYssiwhbBpYW5mr9bg1ShiwuppInUXKyDe','2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(2,'Market Manager','manager@market.com',NULL,'$2y$12$SwqVqoBvv7DL1OjO4Rq5ounhoKWOAbvEow3YqK0FcLjtwHQZMXEAy',NULL,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(3,'Front Cashier','cashier@market.com',NULL,'$2y$12$tSqiNLo4pwJg/jQMT3Ukz.ZxBRNATeQGjm6LMuG2/.Xxp8pP/EwPO',NULL,'2026-11-26 03:05:48','2026-11-26 03:05:48'),
+(4,'Front Cashier 2','cashier2@market.com',NULL,'$2y$12$xAqomjqzOhEuHHyBwKdKZ.Y1.TSXP4t5zxFQFZtqE9s2jl1S.Dlqq',NULL,'2026-11-27 01:33:53','2026-11-27 01:33:53');
+/*!40000 ALTER TABLE `users` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
+-- Dumping routines for database 'vegetable_fruit_market'
+--
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed on 2026-12-02 18:46:11

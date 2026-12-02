@@ -76,11 +76,11 @@
                                     බිල්පත බලන්න
                                 </button>
                                 @if($sale->status === 'completed')
-                                    @hasanyrole('admin|manager')
+                                    @can('void sales')
                                         <button wire:click="openVoidModal({{ $sale->id }})" class="text-xs font-semibold text-rose-600 hover:text-rose-800 underline">
                                             Void
                                         </button>
-                                    @endhasanyrole
+                                    @endcan
                                 @endif
                             </td>
                         </tr>
@@ -155,17 +155,42 @@
                     @endif
                 </div>
 
+                @if($selectedSale->payments->isNotEmpty())
+                    <div class="border rounded-lg overflow-hidden">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 border-b text-slate-500">
+                                <tr>
+                                    <th class="p-2">ගෙවීම් වර්ගය</th>
+                                    <th class="p-2">ක්‍රමය</th>
+                                    <th class="p-2">දිනය</th>
+                                    <th class="p-2 text-right">මුදල</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                @foreach($selectedSale->payments as $pmt)
+                                    <tr class="{{ $pmt->entry_type === 'reversal' ? 'bg-rose-50 text-rose-800' : '' }}">
+                                        <td class="p-2 font-medium">{{ $pmt->entry_type === 'reversal' ? 'Reversal (ආපසු ගෙවීම)' : 'Payment (ගෙවීම)' }}</td>
+                                        <td class="p-2 uppercase">{{ $pmt->method }}</td>
+                                        <td class="p-2">{{ $pmt->paid_at?->format('Y-m-d h:i A') }}</td>
+                                        <td class="p-2 text-right font-mono font-semibold">Rs {{ \App\Support\Decimal::format($pmt->amount, 2) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+
                 <div class="no-print flex justify-between pt-3 border-t">
                     <button type="button" onclick="window.print()" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-white">
                         🖨️ මුද්‍රණය (Print)
                     </button>
                     <div class="space-x-2">
                         @if($selectedSale->status === 'completed')
-                            @hasanyrole('admin|manager')
+                            @can('void sales')
                                 <button wire:click="openVoidModal({{ $selectedSale->id }})" class="rounded-lg bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-semibold text-white">
                                     මෙම බිල්පත Void කරන්න
                                 </button>
-                            @endhasanyrole
+                            @endcan
                         @endif
                         <button wire:click="closeDetailsModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                             වසන්න

@@ -4,9 +4,21 @@
             <h1 class="text-2xl font-bold text-slate-800">වෙළඳපොළ වාර්තා සහ විශ්ලේෂණ</h1>
             <p class="text-sm text-slate-500">විකුණුම්, තොග වටිනාකම්, ගොවි ගිණුම් පියවීම්, ලාභ-අලාභ සහ Audit ලොග්</p>
         </div>
-        <button onclick="window.print()" class="no-print rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm">
-            🖨️ වාර්තාව මුද්‍රණය (Print)
-        </button>
+        <div class="no-print flex flex-wrap items-center gap-2">
+            @can('export reports')
+                <a href="{{ route('reports.export.pdf', ['tab' => $activeTab, 'from' => $fromDate, 'to' => $toDate]) }}"
+                   class="rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 text-xs font-semibold text-rose-700 shadow-sm">
+                    📄 PDF බාගත
+                </a>
+                <a href="{{ route('reports.export.excel', ['tab' => $activeTab, 'from' => $fromDate, 'to' => $toDate]) }}"
+                   class="rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-sm">
+                    📊 Excel බාගත
+                </a>
+            @endcan
+            <button onclick="window.print()" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm">
+                🖨️ වාර්තාව මුද්‍රණය (Print)
+            </button>
+        </div>
     </div>
 
     <!-- Navigation Tabs -->
