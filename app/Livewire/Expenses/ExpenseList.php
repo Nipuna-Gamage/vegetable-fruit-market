@@ -62,48 +62,52 @@ class ExpenseList extends Component
             'category' => 'required|string|max:50',
             'description' => 'nullable|string|max:300',
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|max:30',
+            'payment_method' => 'required|in:cash,bank,card,cheque',
             'reference' => 'nullable|string|max:100',
         ]);
 
         $amountDec = Decimal::money($this->amount);
 
-        DB::transaction(function () use ($amountDec, $treasury) {
-            $exp = Expense::create([
-                'expense_date' => $this->expense_date,
-                'category' => $this->category,
-                'description' => $this->description,
-                'amount' => $amountDec,
-                'payment_method' => $this->payment_method,
-                'reference' => $this->reference,
-                'created_by' => Auth::id(),
-            ]);
+        try {
+            DB::transaction(function () use ($amountDec, $treasury) {
+                $exp = Expense::create([
+                    'expense_date' => $this->expense_date,
+                    'category' => $this->category,
+                    'description' => $this->description,
+                    'amount' => $amountDec,
+                    'payment_method' => $this->payment_method,
+                    'reference' => $this->reference,
+                    'created_by' => Auth::id(),
+                ]);
 
-            $treasury->postPaymentMovement(
-                $this->payment_method,
-                'out',
-                'expense',
-                $amountDec,
-                $this->expense_date,
-                "Expense ({$this->category})" . ($this->description ? ": {$this->description}" : ''),
-                Expense::class,
-                $exp->id,
-                $this->reference ?: null,
-                Auth::id()
-            );
+                $treasury->postPaymentMovement(
+                    $this->payment_method,
+                    'out',
+                    'expense',
+                    $amountDec,
+                    $this->expense_date,
+                    "Expense ({$this->category})" . ($this->description ? ": {$this->description}" : ''),
+                    Expense::class,
+                    $exp->id,
+                    $this->reference ?: null,
+                    Auth::id()
+                );
 
-            AuditLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'expense.created',
-                'subject_type' => Expense::class,
-                'subject_id' => $exp->id,
-                'description' => "Recorded expense of Rs " . Decimal::format($amountDec, 2) . " for {$this->category}",
-                'created_at' => now(),
-            ]);
-        });
+                AuditLog::create([
+                    'user_id' => Auth::id(),
+                    'action' => 'expense.created',
+                    'subject_type' => Expense::class,
+                    'subject_id' => $exp->id,
+                    'description' => "Recorded expense of Rs " . Decimal::format($amountDec, 2) . " for {$this->category}",
+                    'created_at' => now(),
+                ]);
+            }, 3);
 
-        session()->flash('success', 'Expense recorded successfully.');
-        $this->closeModal();
+            session()->flash('success', 'Expense recorded successfully.');
+            $this->closeModal();
+        } catch (\Throwable $e) {
+            $this->addError('amount', $e->getMessage());
+        }
     }
 
     public function render()

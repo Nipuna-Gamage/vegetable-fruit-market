@@ -36,6 +36,11 @@ class StockService
         }
 
         $paymentMethod = $data['payment_method'] ?? 'cash';
+        if ($purchaseType !== 'credit' && !in_array($paymentMethod, TreasuryService::SUPPORTED_CHANNELS, true)) {
+            throw ValidationException::withMessages([
+                'payment_method' => "Unsupported payment method '{$paymentMethod}'.",
+            ]);
+        }
         $requestedPaid = Decimal::money($data['paid_amount'] ?? '0');
         $paymentReference = $data['payment_reference'] ?? null;
 

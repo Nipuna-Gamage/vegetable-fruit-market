@@ -10,9 +10,11 @@ use App\Services\DatabaseBackupService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -167,6 +169,11 @@ class DatabaseBackupTest extends TestCase
             ->call('executeRestore')
             ->assertHasNoErrors();
 
+        $preRestore = collect($service->listBackups($this->admin->id))
+            ->first(fn ($b) => str_contains($b['filename'], 'pre-restore'));
+        $this->assertNotNull($preRestore);
+        $this->createdBackupFiles[] = $preRestore['filename'];
+
         $this->assertDatabaseHas('categories', [
             'name' => 'Restored Greens',
             'description' => 'Via backup',
@@ -176,5 +183,105 @@ class DatabaseBackupTest extends TestCase
             'user_id' => $this->admin->id,
             'action' => 'database.restored',
         ]);
+    }
+
+    public function test_backup_directory_is_outside_public_and_integrity_checks_reject_invalid_sql(): void
+    {
+        $this->actingAs($this->admin);
+        $service = app(DatabaseBackupService::class);
+
+        $backupDir = strtolower($service->backupDirectory());
+        $publicDir = strtolower((string) realpath(public_path()));
+        $this->assertFalse(str_starts_with($backupDir, $publicDir));
+
+        $badPayloads = [
+            "INSERT INTO `categories` (`name`) VALUES ('unterminated);",
+            "/* unclosed comment\nCREATE TABLE `x` (`id` INT);",
+            "CREATE TABLE `x` (`id` INT);\0",
+            "SELECT 1;",
+            "DROP DATABASE `vegetable_fruit_market`;\nCREATE TABLE `x` (`id` INT);",
+        ];
+
+        foreach ($badPayloads as $badSql) {
+            try {
+                $service->storeUploadedBackup('bad.sql', $badSql, $this->admin->id);
+                $this->fail('Expected ValidationException for invalid SQL backup payload.');
+            } catch (ValidationException $e) {
+                $this->assertTrue(true);
+            }
+        }
+    }
+
+    public function test_full_schema_restore_on_separate_test_database_creates_pre_restore_and_handles_failure(): void
+    {
+        $this->actingAs($this->admin);
+        $service = app(DatabaseBackupService::class);
+
+        $sandboxDb = 'vegetable_fruit_market_restore_sandbox';
+        $baseConfig = config('database.connections.mysql');
+
+        try {
+            DB::connection('mysql')->getPdo()->exec("CREATE DATABASE IF NOT EXISTS `{$sandboxDb}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        } catch (\Throwable $e) {
+            $this->markTestSkipped('Test DB user cannot create a separate sandbox database: ' . $e->getMessage());
+        }
+
+        config(['database.connections.restore_sandbox' => array_merge($baseConfig, ['database' => $sandboxDb])]);
+        DB::purge('restore_sandbox');
+
+        try {
+            $pdo = DB::connection('restore_sandbox')->getPdo();
+            $pdo->exec('DROP TABLE IF EXISTS `sandbox_items`');
+            $pdo->exec('CREATE TABLE `sandbox_items` (`id` INT AUTO_INCREMENT PRIMARY KEY, `title` VARCHAR(100) NOT NULL)');
+            $pdo->exec("INSERT INTO `sandbox_items` (`title`) VALUES ('Original Apple')");
+
+            // 1) Take full-schema backup of separate DB
+            $snap = $service->createBackup($this->admin->id, 'sandbox-snap', 'restore_sandbox');
+            $this->createdBackupFiles[] = $snap['filename'];
+
+            // 2) Mutate data on separate DB
+            $pdo->exec("DELETE FROM `sandbox_items`");
+            $pdo->exec("INSERT INTO `sandbox_items` (`title`) VALUES ('Modified Mango')");
+
+            // 3) Restore snapshot -> auto-creates pre-restore containing 'Modified Mango' & restores 'Original Apple'
+            $result = $service->restoreBackup($snap['filename'], $this->admin->id, true, 'restore_sandbox');
+            $this->createdBackupFiles[] = $result['pre_restore_filename'];
+
+            $preSql = File::get($service->resolveSafeBackupPath($result['pre_restore_filename'], true));
+            $this->assertStringContainsString('Modified Mango', $preSql);
+
+            $titles = $pdo->query('SELECT `title` FROM `sandbox_items`')->fetchAll(\PDO::FETCH_COLUMN);
+            $this->assertSame(['Original Apple'], $titles);
+
+            // 4) Runtime SQL failure during restore triggers safe recovery guidance + audit log without leaking credentials
+            $badRuntimeName = 'upload-' . now()->format('Ymd-His') . '-bad-runtime.sql';
+            $badRuntimePath = $service->resolveSafeBackupPath($badRuntimeName, false);
+            File::put($badRuntimePath, "INSERT INTO `missing_table_xyz` (`name`) VALUES ('broken');\n");
+            $this->createdBackupFiles[] = $badRuntimeName;
+
+            try {
+                $service->restoreBackup($badRuntimeName, $this->admin->id, true, 'restore_sandbox');
+                $this->fail('Expected RuntimeException on failing SQL restore.');
+            } catch (RuntimeException $e) {
+                $this->assertStringContainsString('pre-restore safety backup', $e->getMessage());
+                $preFail = collect($service->listBackups($this->admin->id))
+                    ->filter(fn ($b) => str_contains($b['filename'], 'pre-restore'));
+                foreach ($preFail as $pf) {
+                    $this->createdBackupFiles[] = $pf['filename'];
+                }
+            }
+
+            $this->assertDatabaseHas('audit_logs', [
+                'user_id' => $this->admin->id,
+                'action' => 'database.restore_failed',
+            ]);
+        } finally {
+            DB::disconnect('restore_sandbox');
+            try {
+                DB::connection('mysql')->getPdo()->exec("DROP DATABASE IF EXISTS `{$sandboxDb}`");
+            } catch (\Throwable) {
+                // ignore cleanup failure
+            }
+        }
     }
 }

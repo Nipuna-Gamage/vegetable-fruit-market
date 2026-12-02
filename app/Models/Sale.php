@@ -53,6 +53,11 @@ class Sale extends Model
         return $this->hasMany(SalePayment::class);
     }
 
+    public function customerPaymentAllocations(): HasMany
+    {
+        return $this->hasMany(CustomerPaymentAllocation::class, 'sale_id');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

@@ -1,42 +1,62 @@
 # Vegetable & Fruit Market Management System
 
-Laravel + Blade + Livewire + MySQL starter project, based on the existing market demo.
+A full-featured Laravel 12 + Livewire 3 + MySQL market management system for wholesale and retail vegetable & fruit operations, featuring Sinhala-first operational UI, batch-level inventory tracking, credit payables/receivables, treasury registers, reporting exports, RBAC security, and backup/restore management.
 
-## Important business rules
-- Each goods receiving event creates its own stock batch (`stock_receiving_items`).
-- Cashier manually selects the exact batch/farmer during POS checkout. No FIFO or automatic allocation.
-- Every sale line stores `stock_receiving_item_id`.
-- Stock is deducted only from the selected batch.
-- One invoice can contain lines from multiple batches/farmers.
-- Stock formula: received - sold - damaged - returned + approved adjustments.
-- Checkout must run in a DB transaction and lock selected batch rows to prevent overselling.
-- Completed sales are not hard-deleted. Void/reversal must restore batch stock and retain an audit trail.
-- Money uses DECIMAL, never float.
+## Core Business & Accounting Rules
+- **Batch-Aware Inventory**: Each Goods Receiving Note (`GRN`) creates tracked batches (`stock_receiving_items`). Cashiers explicitly select the batch and farmer during POS checkout (no blind stock auto-allocation).
+- **Stock Formula**: `remaining = quantity_received - quantity_sold - quantity_damaged - quantity_returned` (`StockReceivingItem`).
+- **Transaction & Lock Safety**: All stock, checkout, void, payment, expense, and treasury operations execute inside `DB::transaction()` with deterministic `lockForUpdate()` row locks to prevent overselling, overpayments, and race conditions.
+- **Exact Decimal Arithmetic**: Monetary values and quantities use string-backed `bcmath` calculations via `App\Support\Decimal` instead of floating-point math.
+- **Server-Side Price Protection**: POS checkout validates item prices on the server against each batch's `selling_price`; overrides require the `override pos price` permission.
+- **Payment Channel Consistency**: Monetary movements use tracked channels (`cash`, `bank`, `card`, `cheque`), routed directly to Cash Book (`cash_transactions`) or Bank Register (`bank_transactions`). Credit sales (`credit`) require a registered customer and enforce customer credit limits.
+- **Audit-Safe Sale Voids & Payment Reconciliation**: Sales are never hard-deleted. Voiding restores batch stock, reverses checkout `SalePayment` records, reverses any subsequent allocated `CustomerPayment` slices via `customer_payment_allocations`, posts corresponding Cash/Bank outflows, reconciles customer balances cleanly, and records audit logs.
+- **Closed-Date Cash Protection**: Once a date is closed in `daily_cash_closings`, new `cash` movements (POS checkouts, void refunds, farmer/customer payments, GRN cash purchases, cash expenses, and manual cash entries) are blocked for that closed date while historical records remain immutable.
+
+## Implemented Modules
+- **Authentication & RBAC** (`/login`, `/users`): Spatie Laravel Permission with 19 granular permissions across `admin`, `manager`, and `cashier` roles.
+- **Dashboard** (`/`): Live daily sales, estimated gross profit, expenses, customer receivables (`ලැබිය යුතු ණය`), farmer payables (`ගෙවිය යුතු ණය`), and low-stock batch alerts.
+- **Batch-Aware POS & Thermal Receipts** (`/pos`): Batch search/selection, walk-in or customer checkout (`cash`, `card`, `bank`, `cheque`, `credit` with optional down-payment channel), credit limit checks, and printable receipts.
+- **Sales History & Voiding** (`/sales`): Date/status/payment filters, invoice details, payment/reversal history, and authorized void workflow.
+- **Inventory & GRN** (`/stock/receivings`, `/stock/receivings/create`, `/stock/adjustments`, `/products`, `/categories-units`): Multi-batch GRN creation with `credit`, `partial`, or `paid` settlement modes, plus damaged/returned stock adjustments synced to farmer ledgers.
+- **Farmers & Payables** (`/farmers`, `/farmers/{farmer}`, `/farmer-payments`): Farmer accounts ledger, overpayment guard, and permission-gated advance payments (`allow farmer advance`).
+- **Customers / Buyers & Receivables** (`/customers`, `/customers/{customer}`): Buyer credit limits, invoice ledger tracking, targeted or FIFO credit payment collection.
+- **Credit Book Hub** (`/credits`): Unified management view for **Credit Sales (Receivables)** and **Credit Purchases (Payables)** with one-click payment collection and settlement modals.
+- **Expenses** (`/expenses`): Categorized operational expenses synced with Cash Book / Bank Register.
+- **Treasury & Cash Control** (`/cash-book`, `/cash-closing`, `/bank-register`): Cash Book inflows/outflows and bank deposits, Daily Cash Closing with expected vs counted cash variance calculation, and Bank/Card/Cheque clearing register (`pending`, `cleared`, `bounced`).
+- **Reports & Exports** (`/reports`, `/reports/export/pdf`, `/reports/export/excel`): Sales, Inventory Valuation, Farmer Settlements, Cash Book, P&L, and Audit Log tabs with PDF (`barryvdh/laravel-dompdf`) and native OOXML `.xlsx` (`App\Support\XlsxBuilder`) exports.
+- **Database Backup & Restore** (`/backups`): `.sql` backup generation (`mysqldump` / PDO fallback), private storage outside `public/` (`storage/app/backups`), upload integrity verification, automatic pre-restore safety snapshot before executing restores, failure recovery guidance, and audit logging.
 
 ## Requirements
-- PHP 8.2+
+- PHP 8.2+ (with `bcmath`, `pdo_mysql`, `zip`, `xml`, `xmlwriter`, `dom`, `mbstring`)
 - Composer 2
-- MySQL 8+
+- MySQL 8+ or MariaDB 10.4+
 - Node.js 20+ and npm
-- Laravel 12 compatible PHP extensions
 
-## Setup
-1. Create a Laravel 12 application (or place these files into a fresh Laravel 12 skeleton).
-2. Copy `.env.example` to `.env` and configure MySQL credentials.
-3. Run `composer install`.
-4. Run `php artisan key:generate`.
-5. Run `php artisan migrate`.
-6. Install frontend dependencies with `npm install`, then `npm run build`.
-7. Run `php artisan serve`.
-
-This ZIP is the **application source scaffold**, not a prebuilt Laravel runtime: Laravel's framework/vendor files are installed by Composer. Standard Laravel skeleton files such as `artisan`, `bootstrap/app.php`, `public/index.php`, `routes/console.php`, and Vite config should be generated by `laravel new` / Composer's Laravel installer, then merge this project content into it.
-
-## Initial scope included
-- Database migrations for farmers, products, units, receiving batches, adjustments, sales, payments, farmer ledger, expenses and audit logs.
-- Eloquent models and relationships.
-- Transaction-safe stock and sales service.
-- Livewire component starter for batch-aware POS.
-- Basic route and Blade layout starter.
-
-## Development status
-This is the first implementation foundation. Authentication screens, full CRUD screens, complete reports, receipt printing, role UI, and automated feature tests are next development milestones; do not deploy this scaffold as a finished production system before those are completed and tested.
+## Local Setup & Verification
+1. Configure `.env` (copy from `.env.example` if starting fresh) with your MySQL credentials (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
+2. Install PHP dependencies:
+   ```bash
+   composer install
+   ```
+3. Generate application key (if not set):
+   ```bash
+   php artisan key:generate
+   ```
+4. Run database migrations and seed default roles, permissions, and initial users:
+   ```bash
+   php artisan migrate
+   php artisan db:seed
+   ```
+5. Install and build frontend assets:
+   ```bash
+   npm install
+   npm run build
+   ```
+6. Start the local server:
+   ```bash
+   php artisan serve
+   ```
+7. Run the automated PHPUnit suite (configured in `phpunit.xml` against the separate test database `vegetable_fruit_market_test`):
+   ```bash
+   php artisan test
+   ```

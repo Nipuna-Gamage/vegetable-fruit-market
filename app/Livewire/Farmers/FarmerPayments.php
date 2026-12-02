@@ -72,7 +72,7 @@ class FarmerPayments extends Component
         $this->validate([
             'farmer_id' => 'required|exists:farmers,id',
             'amount' => 'required|numeric|min:1',
-            'method' => 'required|in:cash,bank,cheque,other',
+            'method' => 'required|in:cash,bank,cheque',
             'is_advance' => 'boolean',
             'reference' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',

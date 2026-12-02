@@ -105,7 +105,7 @@ class CreateReceiving extends Component
             'received_at' => 'required|date',
             'notes' => 'nullable|string|max:500',
             'purchase_type' => 'required|in:credit,partial,paid',
-            'payment_method' => 'required|in:cash,bank,cheque,other',
+            'payment_method' => 'required|in:cash,bank,cheque',
             'paid_amount' => 'required|numeric|min:0',
             'payment_reference' => 'nullable|string|max:100',
             'items' => 'required|array|min:1',

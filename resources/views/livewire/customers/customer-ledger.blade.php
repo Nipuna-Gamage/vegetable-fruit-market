@@ -82,7 +82,6 @@
                                 <option value="bank">බැංකු (Bank)</option>
                                 <option value="card">කාඩ් (Card)</option>
                                 <option value="cheque">චෙක්පත්</option>
-                                <option value="other">වෙනත්</option>
                             </select>
                         </div>
                         <div>

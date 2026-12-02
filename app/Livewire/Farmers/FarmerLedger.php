@@ -48,7 +48,7 @@ class FarmerLedger extends Component
 
         $this->validate([
             'paymentAmount' => 'required|numeric|min:1',
-            'paymentMethod' => 'required|in:cash,bank,cheque,other',
+            'paymentMethod' => 'required|in:cash,bank,cheque',
             'isAdvance' => 'boolean',
             'paymentReference' => 'nullable|string|max:100',
             'paymentNotes' => 'nullable|string|max:500',

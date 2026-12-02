@@ -46,7 +46,7 @@ class CustomerLedger extends Component
 
         $this->validate([
             'paymentAmount' => 'required|numeric|min:0.01',
-            'paymentMethod' => 'required|in:cash,bank,card,cheque,other',
+            'paymentMethod' => 'required|in:cash,bank,card,cheque',
             'paymentReference' => 'nullable|string|max:100',
             'paymentNotes' => 'nullable|string|max:500',
         ]);

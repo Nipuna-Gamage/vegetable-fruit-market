@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\CustomerAccountEntry;
+use App\Models\CustomerPayment;
+use App\Models\CustomerPaymentAllocation;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\StockReceivingItem;
@@ -31,6 +33,19 @@ class SalesService
 
         if (empty($data['items']) || !is_array($data['items'])) {
             throw ValidationException::withMessages(['items' => 'At least one sale item is required.']);
+        }
+
+        $requestedMethod = $data['payment_method'] ?? 'cash';
+        if ($requestedMethod !== 'credit' && !in_array($requestedMethod, TreasuryService::SUPPORTED_CHANNELS, true)) {
+            throw ValidationException::withMessages([
+                'payment_method' => "Unsupported payment method '{$requestedMethod}'.",
+            ]);
+        }
+
+        if ($requestedMethod === 'credit' && isset($data['down_payment_method']) && !in_array($data['down_payment_method'], TreasuryService::SUPPORTED_CHANNELS, true)) {
+            throw ValidationException::withMessages([
+                'down_payment_method' => "Unsupported down-payment method '{$data['down_payment_method']}'.",
+            ]);
         }
 
         $canOverridePrice = $actor->can('override pos price');
@@ -181,7 +196,11 @@ class SalesService
             }
 
             if (Decimal::gt($paid, '0.00', 2)) {
-                $method = $data['payment_method'] ?? 'cash';
+                $rawMethod = $data['payment_method'] ?? 'cash';
+                $method = $rawMethod === 'credit'
+                    ? ($data['down_payment_method'] ?? 'cash')
+                    : $rawMethod;
+
                 $payment = $sale->payments()->create([
                     'method' => $method,
                     'entry_type' => 'payment',
@@ -316,8 +335,12 @@ class SalesService
                 );
             }
 
+            $reversedAllocatedTotal = Decimal::zero(2);
+
             if ($sale->customer_id) {
                 Customer::query()->lockForUpdate()->find($sale->customer_id);
+
+                // Reverse the invoice charge minus any checkout SalePayment already reversed above
                 CustomerAccountEntry::create([
                     'customer_id' => $sale->customer_id,
                     'entry_type' => 'void_reversal',
@@ -329,6 +352,84 @@ class SalesService
                     'description' => "Void reversal for {$sale->invoice_no}: {$reason}",
                     'created_by' => $userId,
                 ]);
+
+                // Reconcile any subsequent CustomerPayment allocations tied to this voided credit invoice
+                $activeAllocations = CustomerPaymentAllocation::query()
+                    ->where('sale_id', $sale->id)
+                    ->whereNull('reversed_at')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($activeAllocations as $alloc) {
+                    $origPayment = CustomerPayment::query()->lockForUpdate()->findOrFail($alloc->customer_payment_id);
+                    $allocAmount = Decimal::money($alloc->amount);
+                    $reversedAllocatedTotal = Decimal::add($reversedAllocatedTotal, $allocAmount, 2);
+
+                    $revCustPayment = CustomerPayment::create([
+                        'customer_id' => $sale->customer_id,
+                        'sale_id' => $sale->id,
+                        'entry_type' => 'reversal',
+                        'reversed_payment_id' => $origPayment->id,
+                        'amount' => Decimal::mul($allocAmount, '-1', 2),
+                        'method' => $origPayment->method,
+                        'reference' => $origPayment->reference,
+                        'paid_at' => $now,
+                        'voided_at' => $now,
+                        'notes' => "Void reversal for allocated payment #{$origPayment->id} on {$sale->invoice_no}: {$reason}",
+                        'created_by' => $userId,
+                    ]);
+
+                    $alloc->reversed_at = $now;
+                    $alloc->reversal_payment_id = $revCustPayment->id;
+                    $alloc->reversed_by = $userId;
+                    $alloc->save();
+
+                    $remainingActiveAllocs = CustomerPaymentAllocation::query()
+                        ->where('customer_payment_id', $origPayment->id)
+                        ->whereNull('reversed_at')
+                        ->lockForUpdate()
+                        ->count();
+
+                    if ($remainingActiveAllocs === 0) {
+                        $origPayment->voided_at = $now;
+                        $origPayment->save();
+                    }
+
+                    CustomerAccountEntry::create([
+                        'customer_id' => $sale->customer_id,
+                        'entry_type' => 'payment_reversal',
+                        'source_type' => CustomerPayment::class,
+                        'source_id' => $revCustPayment->id,
+                        'debit' => $allocAmount,
+                        'credit' => Decimal::zero(2),
+                        'entry_date' => $now->toDateString(),
+                        'description' => "Reversed allocated customer payment #{$origPayment->id} on voided {$sale->invoice_no}: Rs " . Decimal::format($allocAmount, 2),
+                        'created_by' => $userId,
+                    ]);
+
+                    $this->treasury->postPaymentMovement(
+                        $origPayment->method,
+                        'out',
+                        'sale_void',
+                        $allocAmount,
+                        $now,
+                        "Refund of allocated payment #{$origPayment->id} for voided {$sale->invoice_no}: {$reason}",
+                        CustomerPayment::class,
+                        $revCustPayment->id,
+                        $origPayment->reference,
+                        $userId
+                    );
+
+                    AuditLog::create([
+                        'user_id' => $userId,
+                        'action' => 'customer.payment_reversed',
+                        'subject_type' => CustomerPayment::class,
+                        'subject_id' => $revCustPayment->id,
+                        'description' => "Reversed allocated payment #{$origPayment->id} (Rs " . Decimal::format($allocAmount, 2) . ") upon voiding {$sale->invoice_no}",
+                        'created_at' => $now,
+                    ]);
+                }
             }
 
             $sale->update([
@@ -340,12 +441,14 @@ class SalesService
                 'voided_by' => $userId,
             ]);
 
+            $combinedReversed = Decimal::add($reversedTotal, $reversedAllocatedTotal, 2);
+
             AuditLog::create([
                 'user_id' => $userId,
                 'action' => 'sale.voided',
                 'subject_type' => Sale::class,
                 'subject_id' => $sale->id,
-                'description' => "Sale {$sale->invoice_no} voided. Stock restored and Rs " . Decimal::format($reversedTotal, 2) . " payment(s) reversed. Reason: {$reason}",
+                'description' => "Sale {$sale->invoice_no} voided. Stock restored and Rs " . Decimal::format($combinedReversed, 2) . " payment(s) reversed. Reason: {$reason}",
                 'created_at' => $now,
             ]);
 

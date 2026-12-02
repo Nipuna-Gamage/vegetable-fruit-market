@@ -127,7 +127,7 @@
                                 <option value="cash">මුදල් (Cash)</option>
                                 <option value="bank">බැංකු (Bank)</option>
                                 <option value="card">කාඩ් (Card)</option>
-                                <option value="other">වෙනත්</option>
+                                <option value="cheque">චෙක්පත් (Cheque)</option>
                             </select>
                         </div>
                         <div>

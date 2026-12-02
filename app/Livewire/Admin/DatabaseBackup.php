@@ -86,10 +86,11 @@ class DatabaseBackup extends Component
         ]);
 
         try {
-            $backupService->restoreBackup($this->restoreFilename, Auth::id(), true);
-            $restoredName = $this->restoreFilename;
+            $result = $backupService->restoreBackup($this->restoreFilename, Auth::id(), true);
+            $restoredName = $result['restored_filename'];
+            $preRestore = $result['pre_restore_filename'];
             $this->closeRestoreModal();
-            session()->flash('success', "දත්ත ගබඩාව සාර්ථකව ප්‍රතිසාධනය (Restore) කරන ලදී: {$restoredName}");
+            session()->flash('success', "දත්ත ගබඩාව සාර්ථකව ප්‍රතිසාධනය (Restore) කරන ලදී: {$restoredName} (පෙර ආරක්ෂිත පිටපත: {$preRestore})");
         } catch (\Throwable $e) {
             $this->addError('confirmRestore', 'Restore දෝෂයකි: ' . $e->getMessage());
         }

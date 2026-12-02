@@ -93,7 +93,7 @@ class CreditManagement extends Component
         $this->validate([
             'collectCustomerId' => 'required|exists:customers,id',
             'collectAmount' => 'required|numeric|min:0.01',
-            'collectMethod' => 'required|in:cash,bank,card,cheque,other',
+            'collectMethod' => 'required|in:cash,bank,card,cheque',
             'collectReference' => 'nullable|string|max:100',
             'collectNotes' => 'nullable|string|max:500',
         ]);
@@ -144,7 +144,7 @@ class CreditManagement extends Component
         $this->validate([
             'payFarmerId' => 'required|exists:farmers,id',
             'payFarmerAmount' => 'required|numeric|min:0.01',
-            'payFarmerMethod' => 'required|in:cash,bank,cheque,other',
+            'payFarmerMethod' => 'required|in:cash,bank,cheque',
             'payFarmerIsAdvance' => 'boolean',
             'payFarmerReference' => 'nullable|string|max:100',
             'payFarmerNotes' => 'nullable|string|max:500',

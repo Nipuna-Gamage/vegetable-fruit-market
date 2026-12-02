@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\CustomerAccountEntry;
 use App\Models\CustomerPayment;
+use App\Models\CustomerPaymentAllocation;
 use App\Models\Sale;
 use App\Models\User;
 use App\Support\Decimal;
@@ -22,6 +23,13 @@ class CustomerPaymentService
         $actor = User::findOrFail($userId);
         if (!$actor->can('manage customers')) {
             throw new AuthorizationException('Unauthorized to record customer payments.');
+        }
+
+        $method = $data['method'] ?? 'cash';
+        if (!in_array($method, TreasuryService::SUPPORTED_CHANNELS, true)) {
+            throw ValidationException::withMessages([
+                'method' => "Unsupported payment method '{$method}'.",
+            ]);
         }
 
         return DB::transaction(function () use ($data, $userId) {
@@ -66,6 +74,7 @@ class CustomerPaymentService
             $payment = CustomerPayment::create([
                 'customer_id' => $customer->id,
                 'sale_id' => $targetSaleId,
+                'entry_type' => 'payment',
                 'amount' => $amount,
                 'method' => $data['method'] ?? 'cash',
                 'reference' => $data['reference'] ?? null,
@@ -83,6 +92,13 @@ class CustomerPaymentService
                     $targetSale->paid_amount = Decimal::add($targetSale->paid_amount, $applied, 2);
                     $targetSale->balance_amount = Decimal::sub($targetSale->balance_amount, $applied, 2);
                     $targetSale->save();
+
+                    CustomerPaymentAllocation::create([
+                        'customer_payment_id' => $payment->id,
+                        'sale_id' => $targetSale->id,
+                        'amount' => $applied,
+                    ]);
+
                     $toAllocate = Decimal::sub($toAllocate, $applied, 2);
                 }
             }
@@ -106,6 +122,13 @@ class CustomerPaymentService
                     $openSale->paid_amount = Decimal::add($openSale->paid_amount, $applied, 2);
                     $openSale->balance_amount = Decimal::sub($openSale->balance_amount, $applied, 2);
                     $openSale->save();
+
+                    CustomerPaymentAllocation::create([
+                        'customer_payment_id' => $payment->id,
+                        'sale_id' => $openSale->id,
+                        'amount' => $applied,
+                    ]);
+
                     $toAllocate = Decimal::sub($toAllocate, $applied, 2);
                 }
             }

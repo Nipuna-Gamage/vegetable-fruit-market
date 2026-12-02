@@ -1,19 +1,37 @@
-FIRST DELIVERY - SOURCE FOUNDATION
+VEGETABLE & FRUIT MARKET MANAGEMENT SYSTEM — PROJECT STATUS
 
-This is a Laravel application source foundation, not a fully completed production system.
-The ZIP contains database schema, Eloquent models, stock/sales services, a starter Livewire POS,
-and starter dashboard views.
+Status: IMPLEMENTED & TESTED (Production Hardened)
+Stack: Laravel 12 + Livewire 3 + Tailwind CSS v4 + Spatie Permission + MySQL
 
-Generate a clean Laravel 12 skeleton first (Laravel installer), then merge these files into it.
-The Laravel skeleton supplies artisan, bootstrap/app.php, public/index.php, config files,
-authentication scaffolding, and Vite/Tailwind configuration.
+Implemented Core & Hardening:
+1. Authentication & Authorization
+   - Session-based login/logout and Spatie RBAC (`admin`, `manager`, `cashier`, 19 permissions).
+   - Permission middleware on web/export routes and authorization checks in every Livewire action, controller, and backend service.
 
-Before production:
-- Add login/authentication and enforce auth middleware.
-- Add role/permission setup and policies.
-- Add full CRUD for farmers/products/receivings/expenses/payments.
-- Add void/reversal service with locked rows, audit reason, and stock restoration.
-- Add farmer ledger posting and reconciliation for receiving, payments, returns and reversals.
-- Add automated tests for multi-batch invoices, overselling, insufficient payments, voids and reports.
-- Review decimal arithmetic and avoid converting monetary values to float in final production code.
-- Add reporting, receipt printing, backups and deployment hardening.
+2. Inventory, GRN & Farmers
+   - Batch-level goods receiving (`StockService::receive`) with `credit`, `partial`, and `paid` purchase settlement modes.
+   - Stock adjustments (`damage` / `return`) with `lockForUpdate()` batch locking and farmer ledger synchronization.
+   - Farmer accounts ledger & payout protection preventing overpayments unless `is_advance=true` with `allow farmer advance` permission.
+
+3. POS, Credit Sales, Customers & Void Reconciliation
+   - Batch-explicit POS checkout (`SalesService::checkout`) preventing overselling and duplicate-batch line abuse.
+   - Server-side price enforcement against batch selling price (override restricted to `override pos price` permission).
+   - Customer credit limits, FIFO/targeted credit invoice collection (`CustomerPaymentService`), and `customer_payment_allocations` tracking.
+   - Atomic void workflow (`SalesService::void`) restoring stock, reversing checkout `SalePayment` rows, reversing allocated subsequent `CustomerPayment` slices, posting Cash/Bank outflows, and recording `AuditLog` entries.
+
+4. Treasury, Daily Closing & Payment Consistency
+   - Standardized monetary channels (`cash`, `bank`, `card`, `cheque`) across POS, GRN, Farmer Payments, Customer Payments, Credit Book, and Expenses.
+   - Centralized `TreasuryService::ensureCashDateNotClosed()` enforcing closed-date protection across all cash inflows/outflows under DB row locks.
+   - Cash Book, Bank/Card/Cheque Register (including cheque status transitions), and Daily Cash Closing reconciliation.
+
+5. Credit Book Hub, Reporting & Exports
+   - Unified `/credits` Credit Book view for Customer Receivables (`ණයට දුන්`) and Farmer Payables (`ණයට ගත්`).
+   - Operational reports with printable views, Dompdf `.pdf` exports, and native OOXML `.xlsx` exports (`XlsxBuilder`).
+
+6. Database Backup & Restore Safety
+   - Backups stored outside public web root (`storage/app/backups`).
+   - Integrity validation before storing uploaded SQL or executing restore, automatic `pre-restore` snapshot creation prior to restore, credential sanitization in errors, recovery guidance, and audit logging.
+   - Verified on an isolated temporary MySQL test database (`vegetable_fruit_market_restore_sandbox`).
+
+Financial Calculations:
+- All monetary (`2` dp) and stock quantity (`3` dp) math uses `bcmath` via `App\Support\Decimal`.

@@ -147,9 +147,19 @@ class CustomerModuleTest extends TestCase
 
         $this->assertEquals('1000.00', $customer->fresh()->balance);
 
-        // Voiding original sale reverses customer ledger
+        // Voiding original sale reconciles both checkout SalePayment (1000) and allocated CustomerPayment (2000)
         $salesService->void($sale->id, $this->manager->id, 'Cancelled order');
-        // Sale 4000 debit + 1000 credit + 2000 repayment credit = 1000; void reverses 4000 credit + 1000 debit => -2000 (customer overpaid after void)
-        $this->assertEquals('-2000.00', $customer->fresh()->balance);
+        $this->assertEquals('0.00', $customer->fresh()->balance);
+        $this->assertDatabaseHas('customer_payments', [
+            'customer_id' => $customer->id,
+            'entry_type' => 'reversal',
+            'amount' => -2000.00,
+        ]);
+        $this->assertDatabaseHas('bank_transactions', [
+            'type' => 'out',
+            'channel' => 'bank',
+            'category' => 'sale_void',
+            'amount' => 2000.00,
+        ]);
     }
 }

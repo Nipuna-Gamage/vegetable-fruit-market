@@ -10,11 +10,31 @@ use App\Models\User;
 use App\Support\Decimal;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class TreasuryService
 {
+    public const SUPPORTED_CHANNELS = ['cash', 'bank', 'card', 'cheque'];
+
+    /**
+     * Centralized closed-day guard called inside any DB transaction that records a cash movement.
+     */
+    public function ensureCashDateNotClosed(string $dateStr): void
+    {
+        $isClosed = DailyCashClosing::query()
+            ->where('closing_date', $dateStr)
+            ->lockForUpdate()
+            ->exists();
+
+        if ($isClosed) {
+            throw ValidationException::withMessages([
+                'closing_date' => "Daily cash for {$dateStr} is already closed. Cash transactions cannot be recorded on a closed date.",
+            ]);
+        }
+    }
+
     /**
      * Automatically post a cash or bank/card/cheque movement inside the caller's DB transaction.
      */
@@ -30,6 +50,12 @@ class TreasuryService
         ?string $reference,
         int $userId
     ): void {
+        if (!in_array($method, self::SUPPORTED_CHANNELS, true)) {
+            throw ValidationException::withMessages([
+                'payment_method' => "Unsupported payment method '{$method}'. Supported channels are cash, bank, card, and cheque.",
+            ]);
+        }
+
         $amountDec = Decimal::money($amount);
         if (!Decimal::gt($amountDec, '0.00', 2)) {
             return;
@@ -38,6 +64,8 @@ class TreasuryService
         $txDate = $date ? Carbon::parse($date) : now();
 
         if ($method === 'cash') {
+            $this->ensureCashDateNotClosed($txDate->toDateString());
+
             CashTransaction::create([
                 'transaction_date' => $txDate,
                 'type' => $direction,
@@ -51,21 +79,19 @@ class TreasuryService
             return;
         }
 
-        if (in_array($method, ['bank', 'card', 'cheque'], true)) {
-            BankTransaction::create([
-                'transaction_date' => $txDate,
-                'type' => $direction,
-                'channel' => $method,
-                'reference' => $reference,
-                'category' => $category,
-                'amount' => $amountDec,
-                'status' => $method === 'cheque' ? 'pending' : 'cleared',
-                'source_type' => $sourceType,
-                'source_id' => $sourceId,
-                'description' => $description,
-                'created_by' => $userId,
-            ]);
-        }
+        BankTransaction::create([
+            'transaction_date' => $txDate,
+            'type' => $direction,
+            'channel' => $method,
+            'reference' => $reference,
+            'category' => $category,
+            'amount' => $amountDec,
+            'status' => $method === 'cheque' ? 'pending' : 'cleared',
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+            'description' => $description,
+            'created_by' => $userId,
+        ]);
     }
 
     public function recordManualCashEntry(array $data, int $userId): CashTransaction
@@ -79,16 +105,7 @@ class TreasuryService
             $txDate = Carbon::parse($data['transaction_date'] ?? now());
             $dateStr = $txDate->toDateString();
 
-            $isClosed = DailyCashClosing::query()
-                ->whereDate('closing_date', $dateStr)
-                ->lockForUpdate()
-                ->exists();
-
-            if ($isClosed) {
-                throw ValidationException::withMessages([
-                    'transaction_date' => "Daily cash for {$dateStr} is already closed.",
-                ]);
-            }
+            $this->ensureCashDateNotClosed($dateStr);
 
             $amount = Decimal::money($data['amount'] ?? '0');
             if (!Decimal::gt($amount, '0.00', 2)) {
@@ -265,49 +282,57 @@ class TreasuryService
             throw new AuthorizationException('Unauthorized to close daily cash.');
         }
 
-        return DB::transaction(function () use ($date, $countedCash, $notes, $userId) {
-            $existing = DailyCashClosing::query()
-                ->whereDate('closing_date', $date)
-                ->lockForUpdate()
-                ->first();
+        $dateStr = Carbon::parse($date)->toDateString();
 
-            if ($existing) {
-                throw ValidationException::withMessages([
-                    'closing_date' => "Daily cash for {$date} has already been closed.",
+        try {
+            return DB::transaction(function () use ($dateStr, $countedCash, $notes, $userId) {
+                $existing = DailyCashClosing::query()
+                    ->where('closing_date', $dateStr)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    throw ValidationException::withMessages([
+                        'closing_date' => "Daily cash for {$dateStr} has already been closed.",
+                    ]);
+                }
+
+                $counted = Decimal::money($countedCash);
+                if (Decimal::lt($counted, '0.00', 2)) {
+                    throw ValidationException::withMessages(['counted_cash' => 'Counted cash cannot be negative.']);
+                }
+
+                $summary = $this->calculateCashSummaryForDate($dateStr, true);
+                $variance = Decimal::sub($counted, $summary['expected_cash'], 2);
+
+                $closing = DailyCashClosing::create([
+                    'closing_date' => $dateStr,
+                    'opening_cash' => $summary['opening_cash'],
+                    'cash_in' => $summary['cash_in'],
+                    'cash_out' => $summary['cash_out'],
+                    'expected_cash' => $summary['expected_cash'],
+                    'counted_cash' => $counted,
+                    'variance' => $variance,
+                    'notes' => $notes,
+                    'closed_by' => $userId,
+                    'closed_at' => now(),
                 ]);
-            }
 
-            $counted = Decimal::money($countedCash);
-            if (Decimal::lt($counted, '0.00', 2)) {
-                throw ValidationException::withMessages(['counted_cash' => 'Counted cash cannot be negative.']);
-            }
+                AuditLog::create([
+                    'user_id' => $userId,
+                    'action' => 'cash.day_closed',
+                    'subject_type' => DailyCashClosing::class,
+                    'subject_id' => $closing->id,
+                    'description' => "Closed daily cash for {$dateStr}: Expected Rs " . Decimal::format($summary['expected_cash'], 2) . ", Counted Rs " . Decimal::format($counted, 2) . ", Variance Rs " . Decimal::format($variance, 2),
+                    'created_at' => now(),
+                ]);
 
-            $summary = $this->calculateCashSummaryForDate($date, true);
-            $variance = Decimal::sub($counted, $summary['expected_cash'], 2);
-
-            $closing = DailyCashClosing::create([
-                'closing_date' => $date,
-                'opening_cash' => $summary['opening_cash'],
-                'cash_in' => $summary['cash_in'],
-                'cash_out' => $summary['cash_out'],
-                'expected_cash' => $summary['expected_cash'],
-                'counted_cash' => $counted,
-                'variance' => $variance,
-                'notes' => $notes,
-                'closed_by' => $userId,
-                'closed_at' => now(),
+                return $closing->load('closedBy');
+            }, 3);
+        } catch (UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages([
+                'closing_date' => "Daily cash for {$dateStr} has already been closed.",
             ]);
-
-            AuditLog::create([
-                'user_id' => $userId,
-                'action' => 'cash.day_closed',
-                'subject_type' => DailyCashClosing::class,
-                'subject_id' => $closing->id,
-                'description' => "Closed daily cash for {$date}: Expected Rs " . Decimal::format($summary['expected_cash'], 2) . ", Counted Rs " . Decimal::format($counted, 2) . ", Variance Rs " . Decimal::format($variance, 2),
-                'created_at' => now(),
-            ]);
-
-            return $closing->load('closedBy');
-        }, 3);
+        }
     }
 }

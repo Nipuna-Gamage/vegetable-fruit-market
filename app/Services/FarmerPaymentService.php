@@ -24,6 +24,12 @@ class FarmerPaymentService
         }
 
         $isAdvance = (bool) ($data['is_advance'] ?? false);
+        $method = $data['method'] ?? 'cash';
+        if (!in_array($method, TreasuryService::SUPPORTED_CHANNELS, true)) {
+            throw ValidationException::withMessages([
+                'method' => "Unsupported payment method '{$method}'.",
+            ]);
+        }
 
         return DB::transaction(function () use ($data, $userId, $actor, $isAdvance) {
             $farmer = Farmer::query()->lockForUpdate()->findOrFail($data['farmer_id']);

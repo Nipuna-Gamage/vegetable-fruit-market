@@ -162,8 +162,8 @@
                         <option value="cash">මුදල් (Cash)</option>
                         <option value="card">කාඩ් (Card)</option>
                         <option value="bank">බැංකු (Bank)</option>
+                        <option value="cheque">චෙක්පත් (Cheque)</option>
                         <option value="credit">ණයට (Credit Sale)</option>
-                        <option value="other">වෙනත්</option>
                     </select>
                 </div>
                 <div>
@@ -172,6 +172,18 @@
                            class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                 </div>
             </div>
+
+            @if($paymentMethod === 'credit' && is_numeric($paidAmount) && \App\Support\Decimal::gt($paidAmount, '0.00', 2))
+                <div class="text-xs">
+                    <label class="block text-xs text-slate-600 mb-1">මූලික ගෙවීම් ක්‍රමය (Down-Payment Channel)</label>
+                    <select wire:model="downPaymentMethod" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
+                        <option value="cash">මුදල් (Cash)</option>
+                        <option value="card">කාඩ් (Card)</option>
+                        <option value="bank">බැංකු (Bank)</option>
+                        <option value="cheque">චෙක්පත් (Cheque)</option>
+                    </select>
+                </div>
+            @endif
 
             @if(\App\Support\Decimal::gt($this->changeAmount, '0.00', 2))
                 <div class="flex justify-between text-xs bg-emerald-50 p-2 rounded border border-emerald-200 text-emerald-800 font-bold">
@@ -205,8 +217,9 @@
                 $firstMethod === 'cash' => 'මුදල් (Cash)',
                 $firstMethod === 'card' => 'කාඩ් (Card)',
                 $firstMethod === 'bank' => 'බැංකු (Bank)',
+                $firstMethod === 'cheque' => 'චෙක්පත් (Cheque)',
                 $firstMethod === 'credit' => 'ණයට (Credit Sale)',
-                default => 'වෙනත් (Other)',
+                default => ucfirst((string) $firstMethod),
             };
             $tenderedDisplay = \App\Support\Decimal::gt($lastTenderedAmount, '0.00', 2) ? $lastTenderedAmount : $lastCompletedSale->paid_amount;
         @endphp

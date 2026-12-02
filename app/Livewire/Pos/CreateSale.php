@@ -19,6 +19,7 @@ class CreateSale extends Component
     public string $discount = '0.00';
     public string $paidAmount = '0.00';
     public string $paymentMethod = 'cash';
+    public string $downPaymentMethod = 'cash';
     public string $paymentReference = '';
 
     public ?Sale $lastCompletedSale = null;
@@ -153,7 +154,8 @@ class CreateSale extends Component
             'customerId' => 'nullable|exists:customers,id',
             'discount' => 'required|numeric|min:0',
             'paidAmount' => 'required|numeric|min:0',
-            'paymentMethod' => 'required|in:cash,card,bank,credit,other',
+            'paymentMethod' => 'required|in:cash,card,bank,cheque,credit',
+            'downPaymentMethod' => 'required|in:cash,card,bank,cheque',
         ]);
 
         $discountDec = Decimal::money($this->discount);
@@ -203,6 +205,7 @@ class CreateSale extends Component
                 'discount' => $discountDec,
                 'paid_amount' => $actualPaid,
                 'payment_method' => $this->paymentMethod,
+                'down_payment_method' => $this->downPaymentMethod,
                 'reference' => $this->paymentReference,
             ], Auth::id());
 
@@ -215,6 +218,7 @@ class CreateSale extends Component
             session()->flash('success', 'Sale completed: ' . $sale->invoice_no);
             $this->reset(['cart', 'customerId', 'paymentReference']);
             $this->paymentMethod = 'cash';
+            $this->downPaymentMethod = 'cash';
             $this->discount = '0.00';
             $this->paidAmount = '0.00';
         } catch (\Exception $e) {

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\ValidationException;
 use PDO;
+use RuntimeException;
 
 class DatabaseBackupService
 {
@@ -19,7 +20,13 @@ class DatabaseBackupService
             File::makeDirectory($dir, 0755, true);
         }
 
-        return realpath($dir) ?: $dir;
+        $realDir = realpath($dir) ?: $dir;
+        $realPublic = realpath(public_path());
+        if ($realPublic && str_starts_with(strtolower($realDir), strtolower($realPublic))) {
+            throw new RuntimeException('Backup storage directory must remain outside the public web root.');
+        }
+
+        return $realDir;
     }
 
     /**
@@ -87,23 +94,24 @@ class DatabaseBackupService
      *
      * @return array{filename: string, path: string, size_bytes: int, size_human: string}
      */
-    public function createBackup(int $userId, ?string $label = null): array
+    public function createBackup(int $userId, ?string $label = null, ?string $connectionName = null): array
     {
         $this->authorize($userId);
 
+        $targetConnection = $connectionName ?: config('database.default');
         $cleanLabel = $label ? preg_replace('/[^A-Za-z0-9_-]+/', '-', trim($label)) : '';
         $cleanLabel = trim((string) $cleanLabel, '-');
         $suffix = $cleanLabel !== '' ? '-' . substr($cleanLabel, 0, 30) : '';
-        $filename = 'backup-' . now()->format('Ymd-His') . $suffix . '.sql';
+        $filename = 'backup-' . now()->format('Ymd-His') . '-' . substr(md5(uniqid('', true)), 0, 4) . $suffix . '.sql';
         $path = $this->resolveSafeBackupPath($filename, false);
 
         $dumped = false;
         if (!app()->runningUnitTests()) {
-            $dumped = $this->tryMysqldump($path);
+            $dumped = $this->tryMysqldump($path, $targetConnection);
         }
 
         if (!$dumped) {
-            $sql = $this->generateSqlDumpViaPdo();
+            $sql = $this->generateSqlDumpViaPdo($targetConnection);
             File::put($path, $sql);
         }
 
@@ -134,9 +142,7 @@ class DatabaseBackupService
             throw ValidationException::withMessages(['upload' => 'Only .sql backup files are allowed.']);
         }
 
-        if (trim($sqlContents) === '' || (!str_contains($sqlContents, 'CREATE TABLE') && !str_contains($sqlContents, 'INSERT INTO'))) {
-            throw ValidationException::withMessages(['upload' => 'Uploaded file does not appear to be a valid SQL backup.']);
-        }
+        $this->validateSqlBackupIntegrity($sqlContents, 'upload');
 
         $base = pathinfo($originalFilename, PATHINFO_FILENAME);
         $safeBase = preg_replace('/[^A-Za-z0-9_-]+/', '-', $base) ?: 'uploaded';
@@ -157,7 +163,55 @@ class DatabaseBackupService
         return $filename;
     }
 
-    public function restoreBackup(string $filename, int $userId, bool $confirmed = false): void
+    /**
+     * Validate SQL dump structure, balanced quotes/comments, and disallow cross-database/privilege SQL.
+     *
+     * @return array<int, string>
+     */
+    public function validateSqlBackupIntegrity(string $sql, string $errorKey = 'filename'): array
+    {
+        if (trim($sql) === '' || str_contains($sql, "\0")) {
+            throw ValidationException::withMessages([$errorKey => 'Backup file is empty or contains invalid binary bytes.']);
+        }
+
+        $parsed = $this->tokenizeSqlStatements($sql);
+        if ($parsed['unclosed_quote']) {
+            throw ValidationException::withMessages([$errorKey => 'Backup SQL integrity check failed: unclosed string quote detected.']);
+        }
+        if ($parsed['unclosed_block_comment']) {
+            throw ValidationException::withMessages([$errorKey => 'Backup SQL integrity check failed: unclosed block comment detected.']);
+        }
+
+        $statements = $parsed['statements'];
+        if (empty($statements)) {
+            throw ValidationException::withMessages([$errorKey => 'Backup file contains no executable SQL statements.']);
+        }
+
+        $hasDataOrSchema = false;
+        foreach ($statements as $stmt) {
+            if (preg_match('/^\s*(CREATE\s+DATABASE|DROP\s+DATABASE|USE\s+|GRANT\s+|REVOKE\s+|CREATE\s+USER|ALTER\s+USER|DROP\s+USER)/i', $stmt)) {
+                throw ValidationException::withMessages([
+                    $errorKey => 'Backup integrity check rejected disallowed server/privilege SQL statement.',
+                ]);
+            }
+            if (preg_match('/^\s*(CREATE\s+TABLE|INSERT\s+INTO)/i', $stmt)) {
+                $hasDataOrSchema = true;
+            }
+        }
+
+        if (!$hasDataOrSchema) {
+            throw ValidationException::withMessages([
+                $errorKey => 'Backup file does not appear to contain valid table definitions or data inserts.',
+            ]);
+        }
+
+        return $statements;
+    }
+
+    /**
+     * @return array{restored_filename: string, pre_restore_filename: string}
+     */
+    public function restoreBackup(string $filename, int $userId, bool $confirmed = false, ?string $connectionName = null): array
     {
         $this->authorize($userId);
 
@@ -167,20 +221,45 @@ class DatabaseBackupService
             ]);
         }
 
+        $targetConnection = $connectionName ?: config('database.default');
         $path = $this->resolveSafeBackupPath($filename, true);
         $sql = File::get($path);
 
-        if (trim($sql) === '') {
-            throw ValidationException::withMessages(['filename' => 'Backup file is empty.']);
-        }
+        // Validate integrity BEFORE creating pre-restore or executing SQL
+        $this->validateSqlBackupIntegrity($sql, 'filename');
 
-        $restored = false;
-        if (!app()->runningUnitTests()) {
-            $restored = $this->tryMysqlCliRestore($path);
-        }
+        // Always create an automatic safety snapshot prior to modifying any schema/data
+        $preRestore = $this->createBackup($userId, 'pre-restore', $targetConnection);
 
-        if (!$restored) {
-            $this->restoreSqlViaPdo($sql);
+        try {
+            $restored = false;
+            if (!app()->runningUnitTests()) {
+                $restored = $this->tryMysqlCliRestore($path, $targetConnection);
+            }
+
+            if (!$restored) {
+                $this->restoreSqlViaPdo($sql, $targetConnection);
+            }
+        } catch (\Throwable $e) {
+            try {
+                AuditLog::create([
+                    'user_id' => $userId,
+                    'action' => 'database.restore_failed',
+                    'subject_type' => null,
+                    'subject_id' => null,
+                    'description' => "Restore of {$filename} failed. Pre-restore backup preserved: {$preRestore['filename']}",
+                    'created_at' => now(),
+                ]);
+            } catch (\Throwable) {
+                // Target connection state may prevent logging if same DB
+            }
+
+            $safeError = $this->sanitizeErrorMessage($e->getMessage(), $targetConnection);
+            throw new RuntimeException(
+                "Restore failed: {$safeError}. Recovery guidance: A pre-restore safety backup was saved as '{$preRestore['filename']}'. Restore that safety backup or inspect logs before retrying.",
+                0,
+                $e
+            );
         }
 
         AuditLog::create([
@@ -188,9 +267,14 @@ class DatabaseBackupService
             'action' => 'database.restored',
             'subject_type' => null,
             'subject_id' => null,
-            'description' => "Database restored from backup file: {$filename}",
+            'description' => "Database restored from {$filename} (pre-restore snapshot: {$preRestore['filename']})",
             'created_at' => now(),
         ]);
+
+        return [
+            'restored_filename' => $filename,
+            'pre_restore_filename' => $preRestore['filename'],
+        ];
     }
 
     public function deleteBackup(string $filename, int $userId): void
@@ -218,9 +302,9 @@ class DatabaseBackupService
         }
     }
 
-    protected function generateSqlDumpViaPdo(): string
+    protected function generateSqlDumpViaPdo(?string $connectionName = null): string
     {
-        $connection = DB::connection();
+        $connection = DB::connection($connectionName ?: config('database.default'));
         $pdo = $connection->getPdo();
         $driver = $connection->getDriverName();
 
@@ -286,10 +370,11 @@ class DatabaseBackupService
         return implode("\n", $out) . "\n";
     }
 
-    protected function restoreSqlViaPdo(string $sql): void
+    protected function restoreSqlViaPdo(string $sql, ?string $connectionName = null): void
     {
-        $pdo = DB::connection()->getPdo();
-        $statements = $this->splitSqlStatements($sql);
+        $pdo = DB::connection($connectionName ?: config('database.default'))->getPdo();
+        $parsed = $this->tokenizeSqlStatements($sql);
+        $statements = $parsed['statements'];
 
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0;');
         try {
@@ -306,11 +391,19 @@ class DatabaseBackupService
     }
 
     /**
-     * Split SQL file into individual statements safely handling quoted strings and comments.
-     *
      * @return array<int, string>
      */
     protected function splitSqlStatements(string $sql): array
+    {
+        return $this->tokenizeSqlStatements($sql)['statements'];
+    }
+
+    /**
+     * Split SQL file into individual statements safely while detecting unclosed quotes or block comments.
+     *
+     * @return array{statements: array<int, string>, unclosed_quote: bool, unclosed_block_comment: bool}
+     */
+    protected function tokenizeSqlStatements(string $sql): array
     {
         $statements = [];
         $current = '';
@@ -389,7 +482,11 @@ class DatabaseBackupService
             $statements[] = $current;
         }
 
-        return $statements;
+        return [
+            'statements' => $statements,
+            'unclosed_quote' => $inSingleQuote || $inDoubleQuote,
+            'unclosed_block_comment' => $inBlockComment,
+        ];
     }
 
     protected function isEscaped(string $sql, int $index): bool
@@ -418,14 +515,14 @@ class DatabaseBackupService
         return null;
     }
 
-    protected function tryMysqldump(string $outputPath): bool
+    protected function tryMysqldump(string $outputPath, ?string $connectionName = null): bool
     {
         $binary = $this->findMysqlBinary('mysqldump');
         if (!$binary) {
             return false;
         }
 
-        $connName = config('database.default');
+        $connName = $connectionName ?: config('database.default');
         $cfg = config("database.connections.{$connName}", []);
         if (($cfg['driver'] ?? '') !== 'mysql' || empty($cfg['database'])) {
             return false;
@@ -463,14 +560,14 @@ class DatabaseBackupService
         }
     }
 
-    protected function tryMysqlCliRestore(string $inputPath): bool
+    protected function tryMysqlCliRestore(string $inputPath, ?string $connectionName = null): bool
     {
         $binary = $this->findMysqlBinary('mysql');
         if (!$binary) {
             return false;
         }
 
-        $connName = config('database.default');
+        $connName = $connectionName ?: config('database.default');
         $cfg = config("database.connections.{$connName}", []);
         if (($cfg['driver'] ?? '') !== 'mysql' || empty($cfg['database'])) {
             return false;
@@ -532,6 +629,18 @@ class DatabaseBackupService
 
         file_put_contents($tmp, implode("\n", $lines) . "\n");
         return $tmp;
+    }
+
+    protected function sanitizeErrorMessage(string $message, string $connectionName): string
+    {
+        $cfg = config("database.connections.{$connectionName}", []);
+        $secrets = array_filter([
+            (string) ($cfg['password'] ?? ''),
+            (string) ($cfg['username'] ?? ''),
+        ], fn ($s) => $s !== '');
+
+        $clean = str_replace($secrets, '[REDACTED]', $message);
+        return mb_substr(trim($clean), 0, 260);
     }
 
     protected function formatBytes(int $bytes): string
