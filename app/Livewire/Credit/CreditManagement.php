@@ -211,7 +211,10 @@ class CreditManagement extends Component
         );
 
         $creditGrns = StockReceiving::with(['items.farmer'])
-            ->whereIn('purchase_type', ['credit', 'partial'])
+            ->where(function ($q) {
+                $q->whereIn('purchase_type', ['credit', 'partial'])
+                    ->orWhere(fn ($sub) => $sub->where('purchase_type', 'consignment')->where('balance_amount', '>', 0));
+            })
             ->when($term !== '', fn ($q) => $q->where('reference_no', 'like', "%{$term}%")->orWhere('notes', 'like', "%{$term}%"))
             ->latest('received_at')
             ->take(25)

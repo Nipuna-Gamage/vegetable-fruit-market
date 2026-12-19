@@ -4,6 +4,7 @@ namespace App\Livewire\Farmers;
 
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
+use App\Models\StockReceivingItem;
 use App\Services\FarmerPaymentService;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,9 @@ class FarmerLedger extends Component
     public bool $isAdvance = false;
     public string $paymentReference = '';
     public string $paymentNotes = '';
+
+    public bool $showSlipModal = false;
+    public ?StockReceivingItem $slipBatch = null;
 
     public function mount(Farmer $farmer): void
     {
@@ -47,7 +51,7 @@ class FarmerLedger extends Component
         abort_unless(Auth::user()?->can('manage farmer payments'), 403);
 
         $this->validate([
-            'paymentAmount' => 'required|numeric|min:1',
+            'paymentAmount' => 'required|numeric|min:0.01',
             'paymentMethod' => 'required|in:cash,bank,cheque',
             'isAdvance' => 'boolean',
             'paymentReference' => 'nullable|string|max:100',
@@ -71,6 +75,23 @@ class FarmerLedger extends Component
         } catch (\Exception $e) {
             $this->addError('paymentAmount', $e->getMessage());
         }
+    }
+
+    public function openSlipModal(int $batchId): void
+    {
+        abort_unless(Auth::user()?->can('manage farmers'), 403);
+        $this->slipBatch = StockReceivingItem::with(['farmer', 'product.unit', 'receiving', 'settledBy', 'saleItems.sale'])
+            ->where('farmer_id', $this->farmer->id)
+            ->where('intake_mode', 'unweighed')
+            ->where('settlement_status', 'settled')
+            ->findOrFail($batchId);
+        $this->showSlipModal = true;
+    }
+
+    public function closeSlipModal(): void
+    {
+        $this->showSlipModal = false;
+        $this->slipBatch = null;
     }
 
     public function render()

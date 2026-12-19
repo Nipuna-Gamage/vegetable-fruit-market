@@ -101,7 +101,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවන මුදල (Rs) *</label>
-                        <input type="number" step="0.01" min="1" wire:model="amount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        <input type="number" step="0.01" min="0.01" wire:model="amount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('amount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     @can('allow farmer advance')

@@ -248,7 +248,10 @@
                                 <tr class="hover:bg-slate-50">
                                     <td class="p-3">
                                         <span class="font-mono font-bold text-slate-900 block">{{ $grn->reference_no }}</span>
-                                        <span class="text-[11px] text-slate-400">{{ $grn->received_at->format('Y-m-d h:i A') }}</span>
+                                        @if($grn->purchase_type === 'consignment')
+                                            <span class="inline-block text-[10px] font-semibold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded my-0.5">පියවූ නොමැන්න</span>
+                                        @endif
+                                        <span class="text-[11px] text-slate-400 block">{{ $grn->received_at->format('Y-m-d h:i A') }}</span>
                                     </td>
                                     <td class="p-3 text-slate-700">{{ $farmerNames ?: '-' }}</td>
                                     <td class="p-3 text-right font-semibold text-slate-900">Rs {{ \App\Support\Decimal::format($costVal, 2) }}</td>

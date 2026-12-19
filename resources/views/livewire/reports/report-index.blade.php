@@ -71,6 +71,9 @@
                     <p class="text-xs font-medium text-slate-500">දළ වෙළඳ ලාභය</p>
                     <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($grossProfit, 2) }}</p>
                     <p class="text-xs text-emerald-600 mt-1 font-semibold">{{ $profitMargin }}% ලාභ ආන්තිකය</p>
+                    @if(\App\Support\Decimal::gt($pendingConsignmentSales ?? '0', '0.00', 2))
+                        <p class="text-[11px] text-amber-700 mt-1 font-medium">නොපියවූ නොමැන්න විකුණුම්: Rs {{ \App\Support\Decimal::format($pendingConsignmentSales, 2) }}</p>
+                    @endif
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">දුන් වට්ටම්</p>
@@ -166,17 +169,25 @@
                                 @php
                                     $rem = $batch->remaining_quantity;
                                     $batchVal = \App\Support\Decimal::mul($rem, $batch->buying_price, 2);
+                                    $isOpenUnweighed = $batch->isOpenUnweighed();
                                 @endphp
-                                <tr class="hover:bg-slate-50 {{ \App\Support\Decimal::lte($rem, '0.000', 3) ? 'opacity-50 bg-slate-50' : '' }}">
+                                <tr class="hover:bg-slate-50 {{ $isOpenUnweighed ? 'bg-amber-50/40' : (\App\Support\Decimal::lte($rem, '0.000', 3) ? 'opacity-50 bg-slate-50' : '') }}">
                                     <td class="p-3 font-mono font-semibold">#{{ $batch->id }}</td>
-                                    <td class="p-3 font-medium text-slate-900">{{ $batch->product->name }}</td>
-                                    <td class="p-3 text-slate-600">{{ $batch->farmer->name }}</td>
-                                    <td class="p-3 text-right font-bold {{ \App\Support\Decimal::lte($rem, '5.000', 3) && \App\Support\Decimal::gt($rem, '0.000', 3) ? 'text-amber-600' : (\App\Support\Decimal::lte($rem, '0.000', 3) ? 'text-slate-400' : 'text-emerald-700') }}">
-                                        {{ $batch->remaining_quantity }} {{ $batch->product->unit->symbol }}
+                                    <td class="p-3 font-medium text-slate-900">
+                                        {{ $batch->product->name }}
+                                        @if($batch->isUnweighed())
+                                            <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $isOpenUnweighed ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
+                                                {{ $isOpenUnweighed ? 'නොමැන්න (Open)' : 'පියවූ' }}
+                                            </span>
+                                        @endif
                                     </td>
-                                    <td class="p-3 text-right">Rs {{ \App\Support\Decimal::format($batch->buying_price, 2) }}</td>
-                                    <td class="p-3 text-right font-medium">Rs {{ \App\Support\Decimal::format($batch->selling_price, 2) }}</td>
-                                    <td class="p-3 text-right font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($batchVal, 2) }}</td>
+                                    <td class="p-3 text-slate-600">{{ $batch->farmer->name }}</td>
+                                    <td class="p-3 text-right font-bold {{ $isOpenUnweighed ? 'text-amber-700' : (\App\Support\Decimal::lte($rem, '5.000', 3) && \App\Support\Decimal::gt($rem, '0.000', 3) ? 'text-amber-600' : (\App\Support\Decimal::lte($rem, '0.000', 3) ? 'text-slate-400' : 'text-emerald-700')) }}">
+                                        {{ $isOpenUnweighed ? 'විකුණූ: ' . $batch->quantity_sold . ' ' . $batch->product->unit->symbol : $batch->remaining_quantity . ' ' . $batch->product->unit->symbol }}
+                                    </td>
+                                    <td class="p-3 text-right">{{ $isOpenUnweighed ? 'පසුව ගණනය' : 'Rs ' . \App\Support\Decimal::format($batch->buying_price, 2) }}</td>
+                                    <td class="p-3 text-right font-medium">{{ \App\Support\Decimal::gt($batch->selling_price, '0.00', 2) ? 'Rs ' . \App\Support\Decimal::format($batch->selling_price, 2) : ($isOpenUnweighed ? 'POS හි මිල' : 'Rs 0.00') }}</td>
+                                    <td class="p-3 text-right font-bold text-slate-900">{{ $isOpenUnweighed ? '-' : 'Rs ' . \App\Support\Decimal::format($batchVal, 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -264,6 +275,11 @@
                     <span>අඩු කරන්න: මෙහෙයුම් වියදම් (විදුලි, ප්‍රවාහන, වැටුප් ආදිය)</span>
                     <span class="text-rose-600">- Rs {{ \App\Support\Decimal::format($periodExpenses, 2) }}</span>
                 </div>
+                @if(\App\Support\Decimal::gt($pendingConsignmentSales ?? '0', '0.00', 2))
+                    <div class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+                        ⚠️ තවම පියවා නැති නොමැන්න තොග විකුණුම් <strong>Rs {{ \App\Support\Decimal::format($pendingConsignmentSales, 2) }}</strong> ක් ඉහත ආදායමට ඇතුළත්ය (වෙළෙන්දන් පියවූ පසු COGS යාවත්කාලීන වේ).
+                    </div>
+                @endif
                 <div class="flex justify-between py-3 border-t-2 border-slate-900 font-bold text-lg bg-emerald-50 px-3 rounded">
                     <span class="text-slate-900">ශුද්ධ මෙහෙයුම් ලාභය (Net Profit)</span>
                     <span class="{{ \App\Support\Decimal::gte($netOperatingProfit, '0.00', 2) ? 'text-emerald-700' : 'text-rose-600' }}">
@@ -288,9 +304,14 @@
                         <option value="sale.created">Sale Created</option>
                         <option value="sale.voided">Sale Voided</option>
                         <option value="stock.received">Stock Received</option>
+                        <option value="stock.consignment_settled">Consignment Settled</option>
                         <option value="stock.adjusted">Stock Adjusted</option>
                         <option value="farmer.payment">Farmer Payment</option>
+                        <option value="customer.created">Customer Created</option>
+                        <option value="customer.payment">Customer Payment</option>
                         <option value="expense.created">Expense Created</option>
+                        <option value="cash.closed">Daily Cash Closed</option>
+                        <option value="receipt.settings_updated">Receipt Settings Updated</option>
                     </select>
                 </div>
             </div>

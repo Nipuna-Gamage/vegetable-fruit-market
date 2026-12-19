@@ -100,6 +100,16 @@ class CreateSale extends Component
         $this->updatePaidAmount();
     }
 
+    public function updatedCart(): void
+    {
+        $this->updatePaidAmount();
+    }
+
+    public function updatedDiscount(): void
+    {
+        $this->updatePaidAmount();
+    }
+
     public function updatedPaymentMethod(string $value): void
     {
         if ($value === 'credit') {

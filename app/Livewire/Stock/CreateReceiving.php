@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Stock;
 
+use App\Models\AuditLog;
 use App\Models\Farmer;
 use App\Models\Product;
 use App\Services\StockService;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class CreateReceiving extends Component
@@ -21,6 +23,13 @@ class CreateReceiving extends Component
     public string $payment_reference = '';
 
     public array $items = [];
+
+    public bool $showQuickFarmerModal = false;
+    public int $quickFarmerLineIndex = 0;
+    public string $newFarmerName = '';
+    public string $newFarmerPhone = '';
+    public string $newFarmerAddress = '';
+    public string $newFarmerNic = '';
 
     public function mount(): void
     {
@@ -174,6 +183,58 @@ class CreateReceiving extends Component
         } catch (\Exception $e) {
             $this->addError('items', $e->getMessage());
         }
+    }
+
+    public function openQuickFarmerModal(int $lineIndex = 0): void
+    {
+        abort_unless(Auth::user()?->can('manage farmers'), 403);
+        $this->quickFarmerLineIndex = $lineIndex;
+        $this->reset(['newFarmerName', 'newFarmerPhone', 'newFarmerAddress', 'newFarmerNic']);
+        $this->resetValidation(['newFarmerName', 'newFarmerPhone', 'newFarmerAddress', 'newFarmerNic']);
+        $this->showQuickFarmerModal = true;
+    }
+
+    public function closeQuickFarmerModal(): void
+    {
+        $this->showQuickFarmerModal = false;
+    }
+
+    public function saveQuickFarmer(): void
+    {
+        abort_unless(Auth::user()?->can('manage farmers'), 403);
+
+        $validated = $this->validate([
+            'newFarmerName' => 'required|string|min:2|max:150',
+            'newFarmerPhone' => 'nullable|string|max:30',
+            'newFarmerAddress' => 'nullable|string|max:300',
+            'newFarmerNic' => 'nullable|string|max:50',
+        ]);
+
+        $farmer = DB::transaction(function () use ($validated) {
+            $f = Farmer::create([
+                'name' => trim($validated['newFarmerName']),
+                'phone' => $validated['newFarmerPhone'] ?: null,
+                'address' => $validated['newFarmerAddress'] ?: null,
+                'nic' => $validated['newFarmerNic'] ?: null,
+                'is_active' => true,
+            ]);
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'farmer.created',
+                'subject_type' => Farmer::class,
+                'subject_id' => $f->id,
+                'description' => "Vendor/Farmer {$f->name} quick-added from GRN intake",
+                'created_at' => now(),
+            ]);
+
+            return $f;
+        });
+
+        if (isset($this->items[$this->quickFarmerLineIndex])) {
+            $this->items[$this->quickFarmerLineIndex]['farmer_id'] = $farmer->id;
+        }
+        $this->showQuickFarmerModal = false;
     }
 
     public function render()

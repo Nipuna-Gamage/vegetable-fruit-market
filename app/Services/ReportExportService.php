@@ -78,10 +78,16 @@ class ReportExportService
             ->get();
 
         $completed = $sales->where('status', 'completed');
+        $completedIds = $completed->pluck('id');
         $totalRevenue = Decimal::sum($completed->pluck('total'), 2);
         $totalDiscounts = Decimal::sum($completed->pluck('discount'), 2);
-        $cogs = Decimal::money(SaleItem::whereIn('sale_id', $completed->pluck('id'))->sum('line_cost'));
+        $cogs = Decimal::money(SaleItem::whereIn('sale_id', $completedIds)->sum('line_cost'));
         $grossProfit = Decimal::sub($totalRevenue, $cogs, 2);
+        $pendingConsignment = Decimal::money(
+            SaleItem::whereIn('sale_id', $completedIds)
+                ->whereHas('batch', fn ($q) => $q->where('intake_mode', 'unweighed')->where('settlement_status', 'open'))
+                ->sum('line_total')
+        );
 
         $rows = [];
         foreach ($sales as $sale) {
@@ -107,6 +113,7 @@ class ReportExportService
                 'Total Revenue (Rs)' => Decimal::format($totalRevenue, 2),
                 'COGS (Rs)' => Decimal::format($cogs, 2),
                 'Gross Profit (Rs)' => Decimal::format($grossProfit, 2),
+                'Pending Unweighed Consignment Sales (Rs)' => Decimal::format($pendingConsignment, 2),
                 'Discounts (Rs)' => Decimal::format($totalDiscounts, 2),
             ],
             'sheets' => [[
@@ -133,7 +140,7 @@ class ReportExportService
             $retailVal = Decimal::add($retailVal, $batchRetail, 2);
 
             $rows[] = [
-                '#' . $batch->id,
+                '#' . $batch->id . ($batch->isOpenUnweighed() ? ' (Open Consignment)' : ''),
                 $batch->product?->name ?? 'N/A',
                 $batch->farmer?->name ?? 'N/A',
                 $batch->product?->unit?->symbol ?? '',

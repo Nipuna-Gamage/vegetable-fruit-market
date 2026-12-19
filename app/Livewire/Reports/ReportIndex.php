@@ -54,6 +54,11 @@ class ReportIndex extends Component
         $profitMargin = Decimal::gt($totalRevenue, '0.00', 2)
             ? Decimal::mul(Decimal::div($grossProfit, $totalRevenue, 4), '100', 1)
             : '0.0';
+        $pendingConsignmentSales = Decimal::money(
+            SaleItem::whereIn('sale_id', $completedSaleIds)
+                ->whereHas('batch', fn ($q) => $q->where('intake_mode', 'unweighed')->where('settlement_status', 'open'))
+                ->sum('line_total')
+        );
 
         $allBatches = StockReceivingItem::with(['product.unit', 'farmer'])->get();
         $totalStockUnits = Decimal::sum($allBatches->pluck('remaining_quantity'), 3);
@@ -66,7 +71,8 @@ class ReportIndex extends Component
             $stockRetailValuation = Decimal::add($stockRetailValuation, Decimal::mul($rem, $batch->selling_price, 2), 2);
         }
 
-        $lowStockBatches = $allBatches->filter(fn ($b) => Decimal::gt($b->remaining_quantity, '0.000', 3) && Decimal::lte($b->remaining_quantity, '5.000', 3));
+        $lowStockBatches = $allBatches->filter(fn ($b) => !$b->isUnweighed() && Decimal::gt($b->remaining_quantity, '0.000', 3) && Decimal::lte($b->remaining_quantity, '5.000', 3));
+        $openConsignmentsCount = $allBatches->filter(fn ($b) => $b->isOpenUnweighed())->count();
 
         $farmers = Farmer::with(['ledgerEntries', 'batches', 'payments'])->get();
         $totalFarmerDelivered = Decimal::sum($farmers->map(fn ($f) => $f->total_received), 2);
@@ -90,8 +96,8 @@ class ReportIndex extends Component
 
         return view('livewire.reports.report-index', compact(
             'totalRevenue', 'totalSubtotal', 'totalDiscounts', 'invoiceCount', 'cogs', 'grossProfit', 'profitMargin',
-            'completedSales', 'voidedSales',
-            'allBatches', 'totalStockUnits', 'stockCostValuation', 'stockRetailValuation', 'lowStockBatches',
+            'pendingConsignmentSales', 'completedSales', 'voidedSales',
+            'allBatches', 'totalStockUnits', 'stockCostValuation', 'stockRetailValuation', 'lowStockBatches', 'openConsignmentsCount',
             'farmers', 'totalFarmerDelivered', 'totalFarmerPaid', 'totalFarmerPayable',
             'periodExpenses', 'netOperatingProfit',
             'auditLogs'

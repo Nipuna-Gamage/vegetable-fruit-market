@@ -3,6 +3,7 @@
 namespace App\Livewire\Stock;
 
 use App\Models\StockReceiving;
+use App\Models\StockReceivingItem;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -16,6 +17,9 @@ class ReceivingList extends Component
     public ?int $selectedGrnId = null;
     public ?StockReceiving $selectedGrn = null;
     public bool $showDetailsModal = false;
+
+    public bool $showSlipModal = false;
+    public ?StockReceivingItem $slipBatch = null;
 
     public function mount(): void
     {
@@ -34,6 +38,22 @@ class ReceivingList extends Component
     {
         $this->showDetailsModal = false;
         $this->selectedGrn = null;
+    }
+
+    public function openSlipModal(int $batchId): void
+    {
+        abort_unless(Auth::user()?->can('manage stock'), 403);
+        $this->slipBatch = StockReceivingItem::with(['farmer', 'product.unit', 'receiving', 'settledBy', 'saleItems.sale'])
+            ->where('intake_mode', 'unweighed')
+            ->where('settlement_status', 'settled')
+            ->findOrFail($batchId);
+        $this->showSlipModal = true;
+    }
+
+    public function closeSlipModal(): void
+    {
+        $this->showSlipModal = false;
+        $this->slipBatch = null;
     }
 
     public function render()

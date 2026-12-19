@@ -2,8 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Credit\CreditManagement;
+use App\Livewire\Dashboard;
+use App\Livewire\Farmers\FarmerLedger;
+use App\Livewire\Farmers\FarmerPayments;
 use App\Livewire\Pos\CreateSale;
+use App\Livewire\Products\ProductList;
+use App\Livewire\Reports\ReportIndex;
 use App\Livewire\Stock\CreateReceiving;
+use App\Livewire\Stock\ReceivingList;
 use App\Livewire\Stock\UnweighedBatches;
 use App\Models\CashTransaction;
 use App\Models\Category;
@@ -42,6 +49,7 @@ class UnweighedConsignmentTest extends TestCase
         $adminRole->syncPermissions([
             'view dashboard', 'manage stock', 'manage pos', 'void sales',
             'override pos price', 'manage farmers', 'manage farmer payments',
+            'manage products', 'view reports', 'export reports',
             'close daily cash', 'manage cash book',
         ]);
 
@@ -351,5 +359,93 @@ class UnweighedConsignmentTest extends TestCase
 
         $this->assertSame('open', $batch->fresh()->settlement_status);
         $this->assertSame('0.00', $this->vendor->fresh()->balance);
+    }
+
+    public function test_all_consignment_integrations_quick_vendor_pos_sync_dashboard_credit_products_reports_and_slips(): void
+    {
+        $this->actingAs($this->admin);
+
+        // 1. Quick-add a vendor directly inside GRN CreateReceiving and record open unweighed batch
+        Livewire::test(CreateReceiving::class)
+            ->set('intake_mode', 'unweighed')
+            ->set('reference_no', 'CON-INT-01')
+            ->call('openQuickFarmerModal', 0)
+            ->assertSet('showQuickFarmerModal', true)
+            ->set('newFarmerName', 'Quick Vendor Saman')
+            ->set('newFarmerPhone', '0779988776')
+            ->call('saveQuickFarmer')
+            ->assertSet('showQuickFarmerModal', false)
+            ->set('items.0.product_id', $this->product->id)
+            ->set('items.0.selling_price', '0.00')
+            ->call('saveReceiving')
+            ->assertHasNoErrors();
+
+        $saman = Farmer::where('name', 'Quick Vendor Saman')->firstOrFail();
+        $batch = StockReceivingItem::where('farmer_id', $saman->id)->firstOrFail();
+
+        // 2. POS auto-syncs paidAmount when quantity/unit_price/discount are updated (no manual paidAmount needed)
+        Livewire::test(CreateSale::class)
+            ->call('addBatch', $batch->id)
+            ->set('cart.' . $batch->id . '.quantity', '4.000')
+            ->set('cart.' . $batch->id . '.unit_price', '100.00')
+            ->assertSet('paidAmount', '400.00')
+            ->set('discount', '20.00')
+            ->assertSet('paidAmount', '380.00')
+            ->call('checkout')
+            ->assertHasNoErrors();
+
+        // 3. Dashboard, ProductList, and ReportIndex reflect open consignment awareness
+        Livewire::test(Dashboard::class)
+            ->assertSee('Open Consignments: 1')
+            ->assertSee('Quick Vendor Saman')
+            ->assertSee('380.00');
+
+        Livewire::test(ProductList::class)
+            ->assertSee('නොමැන්න විවෘත: 1');
+
+        Livewire::test(ReportIndex::class)
+            ->assertSee('නොපියවූ නොමැන්න විකුණුම්: Rs 400.00')
+            ->call('setTab', 'inventory')
+            ->assertSee('නොමැන්න (Open)')
+            ->call('setTab', 'audit')
+            ->assertSee('stock.consignment_settled');
+
+        // 4. Settle with per-unit rate Rs 75.125? -> Rs 75.00 * 4 = 300.00, leave balance unpaid, pay Rs 0.50 fractional payment
+        app(StockService::class)->settleUnweighedBatch($batch->id, [
+            'settlement_mode' => 'rate',
+            'buying_price' => '75.00',
+            'pay_now' => false,
+        ], $this->admin->id);
+
+        // CreditManagement Payables includes settled consignment GRN with balance
+        Livewire::test(CreditManagement::class, ['activeTab' => 'payables'])
+            ->call('setTab', 'payables')
+            ->assertSee('CON-INT-01')
+            ->assertSee('පියවූ නොමැන්න');
+
+        // Fractional payment Rs 0.50 allowed in FarmerPayments and FarmerLedger (min:0.01)
+        Livewire::test(FarmerPayments::class)
+            ->call('openModal', $saman->id)
+            ->set('amount', '0.50')
+            ->call('savePayment')
+            ->assertHasNoErrors();
+
+        Livewire::test(FarmerLedger::class, ['farmer' => $saman])
+            ->call('openPaymentModal')
+            ->set('paymentAmount', '0.50')
+            ->call('submitPayment')
+            ->assertHasNoErrors()
+            ->call('openSlipModal', $batch->id)
+            ->assertSet('showSlipModal', true)
+            ->assertSee('වෙළෙන්දාගේ විකුණුම් හා පියවීම් ප්‍රකාශය')
+            ->assertSee('Quick Vendor Saman');
+
+        // ReceivingList details modal can also open settled consignment slip directly
+        $grn = StockReceiving::where('reference_no', 'CON-INT-01')->firstOrFail();
+        Livewire::test(ReceivingList::class)
+            ->call('viewDetails', $grn->id)
+            ->call('openSlipModal', $batch->id)
+            ->assertSet('showSlipModal', true)
+            ->assertSee('Quick Vendor Saman');
     }
 }

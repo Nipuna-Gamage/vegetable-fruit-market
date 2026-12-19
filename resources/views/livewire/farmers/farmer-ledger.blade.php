@@ -1,4 +1,5 @@
 <div class="mx-auto max-w-7xl space-y-6">
+    <div class="{{ $showSlipModal ? 'no-print' : '' }} space-y-6">
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
             <div class="flex items-center gap-2">
@@ -111,6 +112,11 @@
                                     <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $b->isOpenUnweighed() ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
                                         {{ $b->isOpenUnweighed() ? 'නොමැන්න (Open)' : 'පියවූ Consignment' }}
                                     </span>
+                                    @if(!$b->isOpenUnweighed())
+                                        <button type="button" wire:click="openSlipModal({{ $b->id }})" class="ml-1.5 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 underline">
+                                            🖨️ ප්‍රකාශය
+                                        </button>
+                                    @endif
                                 @endif
                             </td>
                             <td class="p-3 text-right">{{ $b->quantity_received }} {{ $b->product->unit->symbol ?? '' }}</td>
@@ -145,7 +151,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවන මුදල (Rs) *</label>
-                        <input type="number" step="0.01" min="1" wire:model="paymentAmount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        <input type="number" step="0.01" min="0.01" wire:model="paymentAmount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
                         @error('paymentAmount') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     @can('allow farmer advance')
@@ -181,6 +187,25 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    @endif
+    </div>
+
+    <!-- Printable Vendor Settlement Slip Modal -->
+    @if($showSlipModal && $slipBatch)
+        <div class="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div class="print-receipt-card w-full max-w-[380px] rounded-xl bg-white p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-950">
+                <x-vendor-settlement-slip :batch="$slipBatch" />
+
+                <div class="no-print flex gap-2 pt-3 border-t border-slate-200">
+                    <button type="button" onclick="window.print()" class="flex-1 rounded-lg bg-slate-800 hover:bg-slate-700 py-2.5 text-xs font-semibold text-white transition">
+                        🖨️ මුද්‍රණය (Print)
+                    </button>
+                    <button type="button" wire:click="closeSlipModal" class="flex-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 py-2.5 text-xs font-semibold text-slate-700 transition">
+                        වසන්න
+                    </button>
+                </div>
             </div>
         </div>
     @endif

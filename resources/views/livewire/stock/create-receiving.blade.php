@@ -77,7 +77,15 @@
                 @foreach($items as $idx => $line)
                     <div class="grid gap-3 sm:grid-cols-12 items-end border-b border-slate-100 pb-3">
                         <div class="{{ $intake_mode === 'unweighed' ? 'sm:col-span-4' : 'sm:col-span-3' }}">
-                            <label class="block text-xs font-medium text-slate-700 mb-1">වෙළෙන්දා / ගොවියා *</label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-medium text-slate-700">වෙළෙන්දා / ගොවියා *</label>
+                                @can('manage farmers')
+                                    <button type="button" wire:click="openQuickFarmerModal({{ $idx }})"
+                                            class="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded px-1.5 py-0.5 transition">
+                                        + එක් කරන්න
+                                    </button>
+                                @endcan
+                            </div>
                             <select wire:model="items.{{ $idx }}.farmer_id" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-emerald-500 focus:outline-none" required>
                                 @foreach($farmers as $f)
                                     <option value="{{ $f->id }}">{{ $f->name }}</option>
@@ -201,4 +209,46 @@
             @endif
         </div>
     </form>
+
+    <!-- Quick Add Vendor / Farmer Modal -->
+    @if($showQuickFarmerModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+                <div class="flex justify-between items-start border-b pb-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">නව වෙළෙන්දෙකු / ගොවියෙකු එක් කරන්න</h2>
+                        <p class="text-xs text-slate-500">තොග භාරගැනීමේදීම ඉක්මනින් ලියාපදිංචි කර තෝරන්න</p>
+                    </div>
+                    <button type="button" wire:click="closeQuickFarmerModal" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+                <form wire:submit.prevent="saveQuickFarmer" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">නම *</label>
+                        <input type="text" wire:model="newFarmerName" placeholder="උදා: කමල් සේනානායක" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        @error('newFarmerName') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">දුරකථන අංකය</label>
+                            <input type="text" wire:model="newFarmerPhone" placeholder="077..." class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">NIC අංකය</label>
+                            <input type="text" wire:model="newFarmerNic" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ලිපිනය</label>
+                        <input type="text" wire:model="newFarmerAddress" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t">
+                        <button type="button" wire:click="closeQuickFarmerModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
+                        <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                            සුරකින්න සහ තෝරන්න
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 </div>

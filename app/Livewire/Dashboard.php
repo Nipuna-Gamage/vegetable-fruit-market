@@ -38,12 +38,29 @@ class Dashboard extends Component
 
         $todayCogs = Decimal::money(SaleItem::whereIn('sale_id', $todayCompletedIds)->sum('line_cost'));
         $todayGrossProfit = Decimal::max('0.00', Decimal::sub($todaySales, $todayCogs, 2), 2);
+        $todayPendingConsignmentRevenue = Decimal::money(
+            SaleItem::whereIn('sale_id', $todayCompletedIds)
+                ->whereHas('batch', fn ($q) => $q->where('intake_mode', 'unweighed')->where('settlement_status', 'open'))
+                ->sum('line_total')
+        );
 
         $lowStockBatches = StockReceivingItem::with(['product.unit', 'farmer'])
+            ->where('intake_mode', '!=', 'unweighed')
             ->whereRaw('(quantity_received - quantity_sold - quantity_damaged - quantity_returned) > 0')
             ->get()
             ->filter(fn ($b) => Decimal::lte($b->remaining_quantity, '10.000', 3))
             ->take(8);
+
+        $openConsignmentsCount = StockReceivingItem::where('intake_mode', 'unweighed')
+            ->where('settlement_status', 'open')
+            ->count();
+
+        $openConsignments = StockReceivingItem::with(['farmer', 'product.unit', 'saleItems.sale'])
+            ->where('intake_mode', 'unweighed')
+            ->where('settlement_status', 'open')
+            ->latest('id')
+            ->take(6)
+            ->get();
 
         $recentSales = Sale::with(['creator', 'items'])
             ->latest('sold_at')
@@ -63,7 +80,10 @@ class Dashboard extends Component
             'todayInvoices' => $todayInvoices,
             'todayExpenses' => $todayExpenses,
             'todayGrossProfit' => $todayGrossProfit,
+            'todayPendingConsignmentRevenue' => $todayPendingConsignmentRevenue,
             'lowStockBatches' => $lowStockBatches,
+            'openConsignments' => $openConsignments,
+            'openConsignmentsCount' => $openConsignmentsCount,
             'recentSales' => $recentSales,
             'activeFarmersCount' => $activeFarmersCount,
             'totalFarmerBalance' => $totalFarmerBalance,

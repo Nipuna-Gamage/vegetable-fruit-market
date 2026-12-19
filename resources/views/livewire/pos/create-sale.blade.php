@@ -263,8 +263,8 @@
                 </div>
             @endif
 
-            <button wire:click="checkout" wire:loading.attr="disabled"
-                    @disabled(count($cart) === 0)
+            <button id="pos-checkout-btn" wire:click="checkout" wire:loading.attr="disabled"
+                    @disabled(count($cart) === 0 || $showReceiptModal || $showQuickCustomerModal)
                     class="w-full rounded-lg bg-emerald-700 hover:bg-emerald-600 py-3 font-bold text-white shadow-md transition disabled:opacity-40">
                 <span wire:loading.remove>බිල්පත සම්පූර්ණ කරන්න (F12)</span>
                 <span wire:loading>සකසමින් පවතී...</span>
@@ -344,4 +344,20 @@
             </div>
         </div>
     @endif
+
+    <script>
+        (function () {
+            if (window.__posF12Bound) return;
+            window.__posF12Bound = true;
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'F12') {
+                    const btn = document.getElementById('pos-checkout-btn');
+                    if (btn && !btn.disabled) {
+                        e.preventDefault();
+                        btn.click();
+                    }
+                }
+            });
+        })();
+    </script>
 </div>
