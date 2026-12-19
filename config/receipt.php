@@ -7,5 +7,5 @@ return [
     'address_line_1' => env('RECEIPT_ADDRESS_LINE_1', '11 කණුව, මාතර පාර, කිරින්ද,'),
     'address_line_2' => env('RECEIPT_ADDRESS_LINE_2', 'පුහුල්වැල්ල'),
     'thank_you' => env('RECEIPT_THANK_YOU', 'ස්තුතියි නැවත එන්න'),
-    'software_by' => env('RECEIPT_SOFTWARE_BY', 'SOFTWARE BY  0776 801 802'),
+    'software_by' => env('RECEIPT_SOFTWARE_BY', 'SOFTWARE BY  077 1642702'),
 ];

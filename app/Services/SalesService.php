@@ -171,8 +171,12 @@ class SalesService
                 }
             }
 
+            do {
+                $invoiceNo = 'INV-' . $soldAt->format('ymd-His') . '-' . random_int(10000, 99999);
+            } while (Sale::query()->where('invoice_no', $invoiceNo)->exists());
+
             $sale = Sale::create([
-                'invoice_no' => 'INV-' . $soldAt->format('ymd-His') . '-' . random_int(100, 999),
+                'invoice_no' => $invoiceNo,
                 'customer_id' => $customer?->id,
                 'sold_at' => $soldAt,
                 'status' => 'completed',

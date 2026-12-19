@@ -62,7 +62,9 @@ class ReceiptSettingsTest extends TestCase
     public function test_admin_can_customize_bill_header_and_pos_and_sales_reprint_use_updated_details(): void
     {
         $this->actingAs($this->admin);
-        $this->get('/settings/receipt')->assertStatus(200);
+        $this->get('/settings/receipt')
+            ->assertStatus(200)
+            ->assertDontSee('පහළ සටහන (Software By Credit)');
 
         Livewire::test(ReceiptSettings::class)
             ->set('store_name', 'GAMAGE VEGETABLE MARKET')
@@ -71,7 +73,6 @@ class ReceiptSettingsTest extends TestCase
             ->set('address_line_1', 'No 25, Main Street,')
             ->set('address_line_2', 'Matara')
             ->set('thank_you', 'ස්තුතියි! නැවත පැමිණෙන්න')
-            ->set('software_by', 'POS SYSTEM 077 000 1111')
             ->call('save')
             ->assertHasNoErrors();
 
@@ -115,7 +116,7 @@ class ReceiptSettingsTest extends TestCase
             ->assertSee('gamagemarket@gmail.com')
             ->assertSee('No 25, Main Street,')
             ->assertSee('Matara')
-            ->assertSee('POS SYSTEM 077 000 1111')
+            ->assertSee('077 1642702')
             ->assertDontSee('THARINDU SUPER MART');
 
         $sale = \App\Models\Sale::latest('id')->firstOrFail();

@@ -52,20 +52,11 @@
                 @error('address_line_2') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
             </div>
 
-            <div class="grid sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">ස්තුති පණිවිඩය (Footer Greeting)</label>
-                    <input type="text" wire:model.live="thank_you"
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                    @error('thank_you') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">පහළ සටහන (Software By Credit)</label>
-                    <input type="text" wire:model.live="software_by"
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
-                    @error('software_by') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
-                </div>
+            <div class="pt-2 border-t border-slate-100">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">ස්තුති පණිවිඩය (Footer Greeting)</label>
+                <input type="text" wire:model.live="thank_you"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                @error('thank_you') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
             </div>
 
             <div class="flex justify-end pt-3 border-t border-slate-200">
@@ -99,8 +90,8 @@
                     <div class="text-center text-[11px] font-semibold py-0.5">........... {{ $thank_you }} ...........</div>
                     <div class="border-t border-slate-900 my-1.5"></div>
                 @endif
-                @if($software_by)
-                    <div class="text-center text-[10px] font-sans tabular-nums text-slate-900">{{ $software_by }}</div>
+                @if(config('receipt.software_by'))
+                    <div class="text-center text-[10px] font-sans tabular-nums text-slate-900">{{ config('receipt.software_by') }}</div>
                 @endif
             </div>
         </div>

@@ -16,7 +16,6 @@ class ReceiptSettings extends Component
     public string $address_line_1 = '';
     public string $address_line_2 = '';
     public string $thank_you = '';
-    public string $software_by = '';
 
     public function mount(): void
     {
@@ -33,7 +32,6 @@ class ReceiptSettings extends Component
         $this->address_line_1 = $current['address_line_1'];
         $this->address_line_2 = $current['address_line_2'];
         $this->thank_you = $current['thank_you'];
-        $this->software_by = $current['software_by'];
     }
 
     public function save(): void
@@ -47,7 +45,6 @@ class ReceiptSettings extends Component
             'address_line_1' => 'nullable|string|max:160',
             'address_line_2' => 'nullable|string|max:160',
             'thank_you' => 'nullable|string|max:120',
-            'software_by' => 'nullable|string|max:120',
         ]);
 
         DB::transaction(function () use ($validated) {

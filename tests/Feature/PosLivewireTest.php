@@ -118,6 +118,9 @@ class PosLivewireTest extends TestCase
 
     public function test_pos_receipt_and_sales_reprint_render_custom_bill_template_with_savings(): void
     {
+        $this->assertSame('Asia/Colombo', config('app.timezone'));
+        $this->assertSame('Asia/Colombo', date_default_timezone_get());
+
         $this->actingAs($this->manager);
 
         // Regular batch selling price is 160.00; manager sells 1 kg at 150.00 (10.00 line saving)
@@ -138,11 +141,10 @@ class PosLivewireTest extends TestCase
             ->assertDontSee('අපේ මිල')
             ->assertSee('ලැබුණ ගණන')
             ->assertSee('ඉතිරි මුදල')
-            ->assertSee('ඔබට ලැබුණ ලාභය')
+            ->assertDontSee('ඔබට ලැබුණ ලාභය')
             ->assertSee('500.00')
             ->assertSee('350.00')
             ->assertSee('150.00')
-            ->assertSee('10.00')
             ->assertSee('ස්තුතියි නැවත එන්න')
             ->assertSee('SOFTWARE BY');
 
@@ -153,7 +155,6 @@ class PosLivewireTest extends TestCase
             ->assertSet('showDetailsModal', true)
             ->assertSee('THARINDU SUPER MART')
             ->assertDontSee('අපේ මිල')
-            ->assertSee('ඔබට ලැබුණ ලාභය')
-            ->assertSee('10.00');
+            ->assertDontSee('ඔබට ලැබුණ ලාභය');
     }
 }

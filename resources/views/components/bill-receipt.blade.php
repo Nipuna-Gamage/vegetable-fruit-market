@@ -13,48 +13,24 @@
         ? \App\Support\Decimal::money($changeAmount)
         : \App\Support\Decimal::max('0.00', \App\Support\Decimal::sub($tenderedVal, $sale->total, 2), 2);
 
-    $lineSavings = \App\Support\Decimal::zero(2);
     $preparedItems = [];
 
     foreach ($sale->items as $item) {
         $ourPrice = \App\Support\Decimal::money($item->unit_price);
-        $batchListPrice = $item->batch?->selling_price !== null
-            ? \App\Support\Decimal::money($item->batch->selling_price)
-            : $ourPrice;
-
-        $markedPrice = \App\Support\Decimal::gt($batchListPrice, $ourPrice, 2)
-            ? $batchListPrice
-            : $ourPrice;
-
-        $perUnitDiff = \App\Support\Decimal::sub($markedPrice, $ourPrice, 2);
-        if (\App\Support\Decimal::gt($perUnitDiff, '0.00', 2)) {
-            $lineSavings = \App\Support\Decimal::add(
-                $lineSavings,
-                \App\Support\Decimal::mul($perUnitDiff, $item->quantity, 2),
-                2
-            );
-        }
-
         $qtyFormatted = rtrim(rtrim(number_format((float) $item->quantity, 3, '.', ''), '0'), '.');
         $unitSymbol = $item->product?->unit?->symbol ?? '';
 
         $preparedItems[] = [
             'name' => $item->product?->name ?? 'Item',
             'qty' => $qtyFormatted . ($unitSymbol !== '' ? ' ' . $unitSymbol : ''),
-            'marked_price' => $markedPrice,
             'our_price' => $ourPrice,
             'line_total' => \App\Support\Decimal::money($item->line_total),
         ];
     }
 
-    $totalSavings = \App\Support\Decimal::add(
-        $lineSavings,
-        \App\Support\Decimal::money($sale->discount ?? '0.00'),
-        2
-    );
-
     $cashierName = strtoupper($sale->creator?->name ?? auth()->user()?->name ?? 'CASHIER');
     $receipt = \App\Models\ReceiptSetting::current();
+    $billTime = $sale->sold_at->copy()->timezone(config('app.timezone', 'Asia/Colombo'));
 @endphp
 
 <div class="thermal-bill text-slate-950 font-sans text-[12px] leading-snug select-text">
@@ -82,8 +58,8 @@
     <!-- Date / Time / Invoice / Cashier -->
     <div class="text-[11px] space-y-0.5 py-0.5 font-sans tabular-nums">
         <div class="flex justify-between gap-2">
-            <span>{{ $sale->sold_at->format('Y-M-d') }}</span>
-            <span>{{ $sale->sold_at->format('h:i:s A') }}</span>
+            <span>{{ $billTime->format('Y-M-d') }}</span>
+            <span>{{ $billTime->format('h:i:s A') }}</span>
         </div>
         <div class="flex justify-between gap-2">
             <span class="font-medium">{{ $sale->invoice_no }}</span>
@@ -145,14 +121,6 @@
                 <span class="font-sans tabular-nums">{{ \App\Support\Decimal::format($sale->balance_amount, 2) }}</span>
             </div>
         @endif
-    </div>
-
-    <div class="border-t border-slate-900 my-1.5"></div>
-
-    <!-- Customer Savings / Profit -->
-    <div class="flex justify-between items-baseline py-1 px-1">
-        <span class="text-[12px] font-semibold">ඔබට ලැබුණ ලාභය &nbsp;-</span>
-        <span class="text-[17px] font-extrabold font-sans tabular-nums">{{ \App\Support\Decimal::format($totalSavings, 2) }}</span>
     </div>
 
     <!-- Double Rule -->

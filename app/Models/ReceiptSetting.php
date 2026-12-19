@@ -38,7 +38,7 @@ class ReceiptSetting extends Model
             'address_line_1' => (string) config('receipt.address_line_1', '11 කණුව, මාතර පාර, කිරින්ද,'),
             'address_line_2' => (string) config('receipt.address_line_2', 'පුහුල්වැල්ල'),
             'thank_you' => (string) config('receipt.thank_you', 'ස්තුතියි නැවත එන්න'),
-            'software_by' => (string) config('receipt.software_by', 'SOFTWARE BY  0776 801 802'),
+            'software_by' => (string) config('receipt.software_by', 'SOFTWARE BY  077 1642702'),
         ];
 
         try {
@@ -58,7 +58,7 @@ class ReceiptSetting extends Model
                 'address_line_1' => (string) ($record->address_line_1 ?? ''),
                 'address_line_2' => (string) ($record->address_line_2 ?? ''),
                 'thank_you' => (string) ($record->thank_you ?? ''),
-                'software_by' => (string) ($record->software_by ?? ''),
+                'software_by' => $defaults['software_by'],
             ];
         } catch (\Throwable) {
             return $defaults;
