@@ -1,10 +1,10 @@
 <div class="mx-auto grid max-w-7xl gap-6 xl:grid-cols-3">
-    <!-- Left: Product & Batch Selector -->
+    <!-- Left: Product Search Dropdown + Added Cart Items -->
     <section class="space-y-4 xl:col-span-2 {{ $showReceiptModal ? 'no-print' : '' }}">
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
                 <h1 class="text-2xl font-bold text-slate-800">බිල්පත් දැමීම (POS)</h1>
-                <p class="text-sm text-slate-500">එක් එක් අයිතමය සඳහා නිවැරදි ගොවියාගේ Batch එක තෝරන්න.</p>
+                <p class="text-sm text-slate-500">භාණ්ඩය සොයා නිවැරදි ගොවියාගේ Batch එක තෝරන්න.</p>
             </div>
             <a href="{{ route('sales.index') }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800 underline">
                 පෙර බිල්පත් බලන්න
@@ -17,53 +17,120 @@
             </div>
         @endif
 
+        @error('cart')
+            <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700">
+                {{ $message }}
+            </div>
+        @enderror
+
+        <!-- Search Input + Dropdown Results -->
         <div class="relative">
-            <input wire:model.live.debounce.250ms="search"
-                   class="w-full rounded-xl border border-slate-300 bg-white p-3.5 pl-10 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+            <input wire:model.live.debounce.200ms="search"
+                   class="w-full rounded-xl border border-slate-300 bg-white p-3.5 pl-10 pr-10 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
                    placeholder="භාණ්ඩයේ නම හෝ SKU අනුව සොයන්න...">
             <span class="absolute left-3.5 top-3.5 text-slate-400">🔍</span>
+            @if(trim($search) !== '')
+                <button type="button" wire:click="clearSearch"
+                        class="absolute right-3.5 top-3 rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    ✕
+                </button>
+
+                <div class="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-2xl space-y-2.5">
+                    @forelse($products as $product)
+                        @php
+                            $availableBatches = $product->batches->filter(fn($b) => (float)$b->remaining_quantity > 0);
+                        @endphp
+                        <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+                            <div class="flex justify-between items-center mb-2">
+                                <h3 class="font-bold text-slate-800 text-sm">{{ $product->name }} <span class="text-xs text-slate-400 font-normal">({{ $product->unit->symbol ?? '' }})</span></h3>
+                                <span class="text-xs text-slate-500">Batch {{ $availableBatches->count() }} ක් ඇත</span>
+                            </div>
+
+                            @if($availableBatches->count() > 0)
+                                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                    @foreach($availableBatches as $batch)
+                                        <button type="button" wire:click="addBatch({{ $batch->id }})"
+                                                class="rounded-lg border border-slate-200 bg-white p-2.5 text-left hover:border-emerald-500 hover:bg-emerald-50/60 transition group">
+                                            <div class="flex justify-between items-start">
+                                                <span class="block font-semibold text-xs text-slate-800 group-hover:text-emerald-800">{{ $batch->farmer->name }}</span>
+                                                <span class="font-mono text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{{ $batch->id }}</span>
+                                            </div>
+                                            <div class="mt-1 flex justify-between items-center text-xs">
+                                                <span class="text-slate-500">තොගය: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
+                                                <span class="font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($batch->selling_price, 2) }}</span>
+                                            </div>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @else
+                                <p class="text-xs text-slate-400 italic">මෙම භාණ්ඩය සඳහා දැනට තොග නොමැත.</p>
+                            @endif
+                        </div>
+                    @empty
+                        <div class="p-4 text-center text-xs text-slate-500">
+                            "{{ $search }}" සඳහා භාණ්ඩ කිසිවක් හමු නොවීය.
+                        </div>
+                    @endforelse
+                </div>
+            @endif
         </div>
 
-        <div class="space-y-3">
-            @forelse($products as $product)
-                @php
-                    $availableBatches = $product->batches->filter(fn($b) => (float)$b->remaining_quantity > 0);
-                @endphp
-                <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200">
-                    <div class="flex justify-between items-center mb-2">
-                        <h2 class="font-bold text-slate-800">{{ $product->name }} <span class="text-xs text-slate-400 font-normal">({{ $product->unit->symbol ?? '' }})</span></h2>
-                        <span class="text-xs text-slate-500">Batch {{ $availableBatches->count() }} ක් ඇත</span>
-                    </div>
+        <!-- Cart Items Table (Below Search Bar) -->
+        <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
+            <div class="flex justify-between items-center border-b border-slate-100 px-4 py-3 bg-slate-50/60">
+                <h2 class="text-sm font-bold text-slate-800">බිල්පතට එක් කළ අයිතම</h2>
+                <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                    අයිතම {{ count($cart) }}
+                </span>
+            </div>
 
-                    @if($availableBatches->count() > 0)
-                        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            @foreach($availableBatches as $batch)
-                                <button type="button" wire:click="addBatch({{ $batch->id }})"
-                                        class="rounded-lg border border-slate-200 p-2.5 text-left hover:border-emerald-500 hover:bg-emerald-50/50 transition group">
-                                    <div class="flex justify-between items-start">
-                                        <span class="block font-semibold text-xs text-slate-800 group-hover:text-emerald-800">{{ $batch->farmer->name }}</span>
-                                        <span class="font-mono text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{{ $batch->id }}</span>
-                                    </div>
-                                    <div class="mt-1 flex justify-between items-center text-xs">
-                                        <span class="text-slate-500">තොගය: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
-                                        <span class="font-bold text-emerald-700">Rs {{ number_format((float)$batch->selling_price, 2) }}</span>
-                                    </div>
+            @if(count($cart) > 0)
+                <div class="divide-y divide-slate-100">
+                    @foreach($cart as $key => $line)
+                        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50">
+                            <div class="min-w-0 flex-1">
+                                <p class="font-bold text-sm text-slate-900">{{ $line['product'] }} <span class="text-xs font-normal text-slate-400">{{ $line['unit'] ? '(' . $line['unit'] . ')' : '' }}</span></p>
+                                <p class="text-xs text-slate-500">{{ $line['farmer'] }} · Batch #{{ $line['batch_id'] }} · උපරිම {{ $line['available'] }}</p>
+                            </div>
+
+                            <div class="flex flex-wrap sm:flex-nowrap items-end gap-2.5">
+                                <div class="w-28">
+                                    <label class="text-[11px] text-slate-500 block mb-0.5">ප්‍රමාණය</label>
+                                    <input type="number" min="0.001" max="{{ $line['available'] }}" step="0.001"
+                                           wire:model.live.debounce.300ms="cart.{{ $key }}.quantity"
+                                           class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
+                                </div>
+                                <div class="w-28">
+                                    <label class="text-[11px] text-slate-500 block mb-0.5">මිල (Rs)</label>
+                                    <input type="number" min="0.01" step="0.01"
+                                           wire:model.live.debounce.300ms="cart.{{ $key }}.unit_price"
+                                           @readonly(!auth()->user()?->can('override pos price'))
+                                           class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none {{ !auth()->user()?->can('override pos price') ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : '' }}">
+                                </div>
+                                <div class="w-28 text-right pb-1.5">
+                                    <span class="block text-[11px] text-slate-400">එකතුව</span>
+                                    <span class="font-bold text-sm text-slate-900">
+                                        Rs {{ \App\Support\Decimal::format(\App\Support\Decimal::mul(is_numeric($line['quantity'] ?? null) ? $line['quantity'] : '0', is_numeric($line['unit_price'] ?? null) ? $line['unit_price'] : '0', 2), 2) }}
+                                    </span>
+                                </div>
+                                <button type="button" wire:click="removeBatch('{{ $key }}')"
+                                        title="ඉවත් කරන්න"
+                                        class="mb-1 rounded-md p-1.5 text-rose-600 hover:bg-rose-50 hover:text-rose-800 text-xs font-bold transition">
+                                    ✕
                                 </button>
-                            @endforeach
+                            </div>
                         </div>
-                    @else
-                        <p class="text-xs text-slate-400 italic">මෙම භාණ්ඩය සඳහා දැනට තොග නොමැත.</p>
-                    @endif
+                    @endforeach
                 </div>
-            @empty
-                <div class="rounded-xl bg-white p-8 text-center text-slate-500 border border-slate-200">
-                    "{{ $search }}" සඳහා භාණ්ඩ කිසිවක් හමු නොවීය.
+            @else
+                <div class="p-10 text-center text-slate-400 text-xs">
+                    බිල්පත හිස්ය. ඉහත සෙවුම් කොටුවේ භාණ්ඩයේ නම හෝ SKU ටයිප් කර අදාළ Batch එක තෝරන්න.
                 </div>
-            @endforelse
+            @endif
         </div>
     </section>
 
-    <!-- Right: Current Cart / Invoice -->
+    <!-- Right: Current Invoice Totals & Checkout Controls -->
     <aside class="h-fit rounded-xl bg-white p-5 shadow-sm border border-slate-200 space-y-4 {{ $showReceiptModal ? 'no-print' : '' }}">
         <div class="flex justify-between items-center border-b border-slate-100 pb-3">
             <h2 class="text-lg font-bold text-slate-900">වත්මන් බිල්පත</h2>
@@ -72,53 +139,8 @@
             </span>
         </div>
 
-        @error('cart')
-            <div class="rounded-lg bg-rose-50 border border-rose-200 p-2 text-xs font-medium text-rose-700">
-                {{ $message }}
-            </div>
-        @enderror
-
-        <!-- Cart Items List -->
-        <div class="space-y-3 max-h-80 overflow-y-auto pr-1">
-            @forelse($cart as $key => $line)
-                <div class="rounded-lg border border-slate-100 bg-slate-50/60 p-3 space-y-2">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <p class="font-semibold text-sm text-slate-900">{{ $line['product'] }}</p>
-                            <p class="text-xs text-slate-500">{{ $line['farmer'] }} · Batch #{{ $line['batch_id'] }}</p>
-                        </div>
-                        <button type="button" wire:click="removeBatch('{{ $key }}')" class="text-xs text-rose-600 hover:text-rose-800 font-medium">
-                            ✕
-                        </button>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                            <label class="text-xs text-slate-500 block mb-0.5">ප්‍රමාණය (උපරිම {{ $line['available'] }})</label>
-                            <input type="number" min="0.001" max="{{ $line['available'] }}" step="0.001"
-                                   wire:model.live.debounce.300ms="cart.{{ $key }}.quantity"
-                                   class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label class="text-xs text-slate-500 block mb-0.5">මිල (Rs)</label>
-                            <input type="number" min="0.01" step="0.01"
-                                   wire:model.live.debounce.300ms="cart.{{ $key }}.unit_price"
-                                   @readonly(!auth()->user()?->can('override pos price'))
-                                   class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none {{ !auth()->user()?->can('override pos price') ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : '' }}">
-                        </div>
-                    </div>
-                    <div class="text-right text-xs font-bold text-slate-800 pt-1 border-t border-slate-200/60">
-                        එකතුව: Rs {{ \App\Support\Decimal::format(\App\Support\Decimal::mul(is_numeric($line['quantity'] ?? null) ? $line['quantity'] : '0', is_numeric($line['unit_price'] ?? null) ? $line['unit_price'] : '0', 2), 2) }}
-                    </div>
-                </div>
-            @empty
-                <div class="text-center py-6 text-slate-400 text-xs">
-                    බිල්පත හිස්ය. අයිතම එක් කිරීමට ගොවි Batch එකක් මත ක්ලික් කරන්න.
-                </div>
-            @endforelse
-        </div>
-
         <!-- Summary & Checkout Controls -->
-        <div class="border-t border-slate-200 pt-3 space-y-2.5">
+        <div class="space-y-2.5">
             <div>
                 <div class="flex items-center justify-between mb-1">
                     <label class="block text-xs text-slate-600">ගැනුම්කරු {{ $paymentMethod === 'credit' || \App\Support\Decimal::gt($this->creditDue, '0.00', 2) ? '(ණයට දීම සඳහා අත්‍යවශ්‍යයි *)' : '(විකල්ප / Optional)' }}</label>

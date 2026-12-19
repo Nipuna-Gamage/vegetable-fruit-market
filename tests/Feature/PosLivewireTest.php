@@ -157,4 +157,30 @@ class PosLivewireTest extends TestCase
             ->assertDontSee('අපේ මිල')
             ->assertDontSee('ඔබට ලැබුණ ලාභය');
     }
+
+    public function test_pos_search_only_shows_dropdown_while_searching_and_clears_on_add(): void
+    {
+        $this->actingAs($this->user);
+
+        Livewire::test(CreateSale::class)
+            ->assertDontSee('Fruit Grower Sunil')
+            ->assertDontSee('Papaya')
+            ->set('search', 'Papaya')
+            ->assertSee('Batch 1 ක් ඇත')
+            ->assertSee('Papaya')
+            ->assertSee('Fruit Grower Sunil')
+            ->assertSee('160.00')
+            ->call('addBatch', $this->batch->id)
+            ->assertSet('search', '')
+            ->assertDontSee('Batch 1 ක් ඇත')
+            ->assertSet('cart.' . $this->batch->id . '.quantity', '1.000')
+            ->assertSee('බිල්පතට එක් කළ අයිතම')
+            ->assertSee('Papaya')
+            ->set('search', 'Papaya')
+            ->assertSee('Batch 1 ක් ඇත')
+            ->call('clearSearch')
+            ->assertSet('search', '')
+            ->assertDontSee('Batch 1 ක් ඇත')
+            ->assertSee('Papaya');
+    }
 }

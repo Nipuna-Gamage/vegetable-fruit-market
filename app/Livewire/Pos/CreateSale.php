@@ -78,7 +78,13 @@ class CreateSale extends Component
             ];
         }
 
+        $this->search = '';
         $this->updatePaidAmount();
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = '';
     }
 
     public function removeBatch(string $key): void
@@ -290,15 +296,15 @@ class CreateSale extends Component
 
     public function render()
     {
-        $products = Product::query()
-            ->where('is_active', true)
-            ->when($this->search, function ($q) {
-                $term = '%' . trim($this->search) . '%';
-                $q->where(fn ($sub) => $sub->where('name', 'like', $term)->orWhere('sku', 'like', $term));
-            })
-            ->with(['unit', 'batches' => fn ($q) => $q->with('farmer')->latest()->limit(30)])
-            ->limit(30)
-            ->get();
+        $term = trim($this->search);
+        $products = $term !== ''
+            ? Product::query()
+                ->where('is_active', true)
+                ->where(fn ($sub) => $sub->where('name', 'like', '%' . $term . '%')->orWhere('sku', 'like', '%' . $term . '%'))
+                ->with(['unit', 'batches' => fn ($q) => $q->with('farmer')->latest()->limit(30)])
+                ->limit(15)
+                ->get()
+            : collect();
 
         $customers = Customer::where('is_active', true)->orderBy('name')->get();
 
