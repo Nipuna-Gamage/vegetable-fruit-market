@@ -80,7 +80,7 @@
     <div class="border-t border-slate-900 my-1.5"></div>
 
     <!-- Date / Time / Invoice / Cashier -->
-    <div class="text-[11px] space-y-0.5 py-0.5 font-serif">
+    <div class="text-[11px] space-y-0.5 py-0.5 font-sans tabular-nums">
         <div class="flex justify-between gap-2">
             <span>{{ $sale->sold_at->format('Y-M-d') }}</span>
             <span>{{ $sale->sold_at->format('h:i:s A') }}</span>
@@ -104,22 +104,20 @@
             <tr class="border-b border-slate-900">
                 <th class="py-1 text-left font-medium">ප්‍රමාණය</th>
                 <th class="py-1 text-right font-medium">- &nbsp; මිල &nbsp; -</th>
-                <th class="py-1 text-right font-medium">අපේ මිල &nbsp; -</th>
                 <th class="py-1 text-right font-medium">එකතුව</th>
             </tr>
         </thead>
         <tbody>
             @foreach($preparedItems as $line)
                 <tr>
-                    <td colspan="4" class="pt-1.5 pb-0.5 text-left font-bold text-slate-950 text-[12px]">
+                    <td colspan="3" class="pt-1.5 pb-0.5 text-left font-bold text-slate-950 text-[12px]">
                         {{ $line['name'] }}
                     </td>
                 </tr>
                 <tr>
-                    <td class="pb-1 text-left font-serif font-semibold">{{ $line['qty'] }}</td>
-                    <td class="pb-1 text-right font-serif tabular-nums">{{ \App\Support\Decimal::format($line['marked_price'], 2) }}</td>
-                    <td class="pb-1 text-right font-serif tabular-nums">{{ \App\Support\Decimal::format($line['our_price'], 2) }}</td>
-                    <td class="pb-1 text-right font-serif font-semibold tabular-nums">{{ \App\Support\Decimal::format($line['line_total'], 2) }}</td>
+                    <td class="pb-1 text-left font-sans font-semibold tabular-nums">{{ $line['qty'] }}</td>
+                    <td class="pb-1 text-right font-sans tabular-nums">{{ \App\Support\Decimal::format($line['our_price'], 2) }}</td>
+                    <td class="pb-1 text-right font-sans font-semibold tabular-nums">{{ \App\Support\Decimal::format($line['line_total'], 2) }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -131,20 +129,20 @@
     <div class="pl-10 space-y-1 text-[12px] py-0.5">
         <div class="flex justify-between">
             <span>එකතුව</span>
-            <span class="font-serif font-semibold tabular-nums">{{ \App\Support\Decimal::format($sale->total, 2) }}</span>
+            <span class="font-sans font-semibold tabular-nums">{{ \App\Support\Decimal::format($sale->total, 2) }}</span>
         </div>
         <div class="flex justify-between">
             <span>ලැබුණ ගණන</span>
-            <span class="font-serif font-semibold tabular-nums">{{ \App\Support\Decimal::format($tenderedVal, 2) }}</span>
+            <span class="font-sans font-semibold tabular-nums">{{ \App\Support\Decimal::format($tenderedVal, 2) }}</span>
         </div>
         <div class="flex justify-between">
             <span>ඉතිරි මුදල</span>
-            <span class="font-serif font-semibold tabular-nums">{{ \App\Support\Decimal::format($changeVal, 2) }}</span>
+            <span class="font-sans font-semibold tabular-nums">{{ \App\Support\Decimal::format($changeVal, 2) }}</span>
         </div>
         @if(\App\Support\Decimal::gt($sale->balance_amount, '0.00', 2))
             <div class="flex justify-between font-bold text-rose-700 print:text-black">
                 <span>හිඟ මුදල (ණය)</span>
-                <span class="font-serif tabular-nums">{{ \App\Support\Decimal::format($sale->balance_amount, 2) }}</span>
+                <span class="font-sans tabular-nums">{{ \App\Support\Decimal::format($sale->balance_amount, 2) }}</span>
             </div>
         @endif
     </div>
@@ -154,7 +152,7 @@
     <!-- Customer Savings / Profit -->
     <div class="flex justify-between items-baseline py-1 px-1">
         <span class="text-[12px] font-semibold">ඔබට ලැබුණ ලාභය &nbsp;-</span>
-        <span class="text-[17px] font-extrabold font-serif tabular-nums">{{ \App\Support\Decimal::format($totalSavings, 2) }}</span>
+        <span class="text-[17px] font-extrabold font-sans tabular-nums">{{ \App\Support\Decimal::format($totalSavings, 2) }}</span>
     </div>
 
     <!-- Double Rule -->
@@ -171,7 +169,7 @@
 
     <!-- Software Credit -->
     @if($receipt['software_by'] !== '')
-        <div class="text-center text-[10px] font-serif tracking-wide text-slate-900 pt-0.5">
+        <div class="text-center text-[10px] font-sans tracking-wide text-slate-900 pt-0.5 tabular-nums">
             {{ $receipt['software_by'] }}
         </div>
     @endif

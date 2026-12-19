@@ -88,7 +88,7 @@
                     @if($address_line_2)<div class="text-[11px] text-slate-900">{{ $address_line_2 }}</div>@endif
                 </div>
                 <div class="border-t border-slate-900 my-1.5"></div>
-                <div class="text-[11px] font-serif space-y-0.5 py-0.5">
+                <div class="text-[11px] font-sans tabular-nums space-y-0.5 py-0.5">
                     <div class="flex justify-between"><span>{{ now()->format('Y-M-d') }}</span><span>{{ now()->format('h:i:s A') }}</span></div>
                     <div class="flex justify-between"><span>INV-PREVIEW-001</span><span>{{ strtoupper(auth()->user()?->name ?? 'ADMIN') }}</span></div>
                 </div>
@@ -100,7 +100,7 @@
                     <div class="border-t border-slate-900 my-1.5"></div>
                 @endif
                 @if($software_by)
-                    <div class="text-center text-[10px] font-serif text-slate-900">{{ $software_by }}</div>
+                    <div class="text-center text-[10px] font-sans tabular-nums text-slate-900">{{ $software_by }}</div>
                 @endif
             </div>
         </div>

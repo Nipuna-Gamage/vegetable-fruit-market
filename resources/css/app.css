@@ -9,6 +9,10 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+.thermal-bill {
+    font-variant-numeric: tabular-nums lining-nums;
+}
+
 html.app-shell-html,
 body.app-shell-body {
     height: 100vh;
