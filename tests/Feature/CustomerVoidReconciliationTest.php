@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Customer;
-use App\Models\CustomerPayment;
 use App\Models\Farmer;
 use App\Models\Product;
 use App\Models\StockReceiving;

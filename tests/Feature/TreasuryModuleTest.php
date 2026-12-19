@@ -7,7 +7,6 @@ use App\Livewire\Treasury\BankRegister;
 use App\Livewire\Treasury\CashBook;
 use App\Livewire\Treasury\DailyCashClosingIndex;
 use App\Models\BankTransaction;
-use App\Models\CashTransaction;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\DailyCashClosing;

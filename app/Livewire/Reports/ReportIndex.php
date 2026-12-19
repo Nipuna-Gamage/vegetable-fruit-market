@@ -72,7 +72,6 @@ class ReportIndex extends Component
         }
 
         $lowStockBatches = $allBatches->filter(fn ($b) => !$b->isUnweighed() && Decimal::gt($b->remaining_quantity, '0.000', 3) && Decimal::lte($b->remaining_quantity, '5.000', 3));
-        $openConsignmentsCount = $allBatches->filter(fn ($b) => $b->isOpenUnweighed())->count();
 
         $farmers = Farmer::with(['ledgerEntries', 'batches', 'payments'])->get();
         $totalFarmerDelivered = Decimal::sum($farmers->map(fn ($f) => $f->total_received), 2);
@@ -97,7 +96,7 @@ class ReportIndex extends Component
         return view('livewire.reports.report-index', compact(
             'totalRevenue', 'totalSubtotal', 'totalDiscounts', 'invoiceCount', 'cogs', 'grossProfit', 'profitMargin',
             'pendingConsignmentSales', 'completedSales', 'voidedSales',
-            'allBatches', 'totalStockUnits', 'stockCostValuation', 'stockRetailValuation', 'lowStockBatches', 'openConsignmentsCount',
+            'allBatches', 'totalStockUnits', 'stockCostValuation', 'stockRetailValuation', 'lowStockBatches',
             'farmers', 'totalFarmerDelivered', 'totalFarmerPaid', 'totalFarmerPayable',
             'periodExpenses', 'netOperatingProfit',
             'auditLogs'

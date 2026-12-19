@@ -129,17 +129,4 @@ body.app-shell-body {
         color: #000000 !important;
         border-color: #000000 !important;
     }
-
-    .print-invoice-card {
-        box-shadow: none !important;
-        border: none !important;
-        border-radius: 0 !important;
-        max-height: none !important;
-        overflow: visible !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        color: #000000 !important;
-    }
 }

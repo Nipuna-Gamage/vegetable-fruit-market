@@ -18,7 +18,6 @@ use App\Models\DailyCashClosing;
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
 use App\Models\Product;
-use App\Models\Sale;
 use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
 use App\Models\Unit;
