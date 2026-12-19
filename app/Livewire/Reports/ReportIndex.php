@@ -50,7 +50,7 @@ class ReportIndex extends Component
 
         $completedSaleIds = $completedSales->pluck('id');
         $cogs = Decimal::money(SaleItem::whereIn('sale_id', $completedSaleIds)->sum('line_cost'));
-        $grossProfit = Decimal::max('0.00', Decimal::sub($totalRevenue, $cogs, 2), 2);
+        $grossProfit = Decimal::sub($totalRevenue, $cogs, 2);
         $profitMargin = Decimal::gt($totalRevenue, '0.00', 2)
             ? Decimal::mul(Decimal::div($grossProfit, $totalRevenue, 4), '100', 1)
             : '0.0';

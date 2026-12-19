@@ -8,6 +8,7 @@ use App\Models\FarmerAccountEntry;
 use App\Models\FarmerPayment;
 use App\Models\User;
 use App\Support\Decimal;
+use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +32,9 @@ class FarmerPaymentService
             ]);
         }
 
-        return DB::transaction(function () use ($data, $userId, $actor, $isAdvance) {
+        $paidAt = isset($data['paid_at']) ? Carbon::parse($data['paid_at']) : now();
+        $runner = function () use ($data, $userId, $actor, $isAdvance, $method, $paidAt) {
+            return DB::transaction(function () use ($data, $userId, $actor, $isAdvance, $method, $paidAt) {
             $farmer = Farmer::query()->lockForUpdate()->findOrFail($data['farmer_id']);
             $amount = Decimal::money($data['amount'] ?? '0');
 
@@ -68,7 +71,7 @@ class FarmerPaymentService
                 'method' => $data['method'] ?? 'cash',
                 'is_advance' => $isAdvance,
                 'reference' => $data['reference'] ?? null,
-                'paid_at' => $data['paid_at'] ?? now(),
+                'paid_at' => $paidAt,
                 'notes' => $data['notes'] ?? null,
                 'created_by' => $userId,
             ]);
@@ -112,5 +115,10 @@ class FarmerPaymentService
 
             return $payment->load('farmer');
         }, 3);
+        };
+
+        return $method === 'cash'
+            ? $this->treasury->withCashDateLock($paidAt->toDateString(), $runner)
+            : $runner();
     }
 }

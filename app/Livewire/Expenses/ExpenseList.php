@@ -69,39 +69,48 @@ class ExpenseList extends Component
         $amountDec = Decimal::money($this->amount);
 
         try {
-            DB::transaction(function () use ($amountDec, $treasury) {
-                $exp = Expense::create([
-                    'expense_date' => $this->expense_date,
-                    'category' => $this->category,
-                    'description' => $this->description,
-                    'amount' => $amountDec,
-                    'payment_method' => $this->payment_method,
-                    'reference' => $this->reference,
-                    'created_by' => Auth::id(),
-                ]);
+            $expenseDateStr = \Carbon\Carbon::parse($this->expense_date)->toDateString();
+            $runner = function () use ($amountDec, $treasury) {
+                DB::transaction(function () use ($amountDec, $treasury) {
+                    $exp = Expense::create([
+                        'expense_date' => $this->expense_date,
+                        'category' => $this->category,
+                        'description' => $this->description,
+                        'amount' => $amountDec,
+                        'payment_method' => $this->payment_method,
+                        'reference' => $this->reference,
+                        'created_by' => Auth::id(),
+                    ]);
 
-                $treasury->postPaymentMovement(
-                    $this->payment_method,
-                    'out',
-                    'expense',
-                    $amountDec,
-                    $this->expense_date,
-                    "Expense ({$this->category})" . ($this->description ? ": {$this->description}" : ''),
-                    Expense::class,
-                    $exp->id,
-                    $this->reference ?: null,
-                    Auth::id()
-                );
+                    $treasury->postPaymentMovement(
+                        $this->payment_method,
+                        'out',
+                        'expense',
+                        $amountDec,
+                        $this->expense_date,
+                        "Expense ({$this->category})" . ($this->description ? ": {$this->description}" : ''),
+                        Expense::class,
+                        $exp->id,
+                        $this->reference ?: null,
+                        Auth::id()
+                    );
 
-                AuditLog::create([
-                    'user_id' => Auth::id(),
-                    'action' => 'expense.created',
-                    'subject_type' => Expense::class,
-                    'subject_id' => $exp->id,
-                    'description' => "Recorded expense of Rs " . Decimal::format($amountDec, 2) . " for {$this->category}",
-                    'created_at' => now(),
-                ]);
-            }, 3);
+                    AuditLog::create([
+                        'user_id' => Auth::id(),
+                        'action' => 'expense.created',
+                        'subject_type' => Expense::class,
+                        'subject_id' => $exp->id,
+                        'description' => "Recorded expense of Rs " . Decimal::format($amountDec, 2) . " for {$this->category}",
+                        'created_at' => now(),
+                    ]);
+                }, 3);
+            };
+
+            if ($this->payment_method === 'cash') {
+                $treasury->withCashDateLock($expenseDateStr, $runner);
+            } else {
+                $runner();
+            }
 
             session()->flash('success', 'Expense recorded successfully.');
             $this->closeModal();

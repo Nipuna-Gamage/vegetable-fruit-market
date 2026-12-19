@@ -11,6 +11,7 @@ use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
 use App\Models\User;
 use App\Support\Decimal;
+use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -44,7 +45,12 @@ class StockService
         $requestedPaid = Decimal::money($data['paid_amount'] ?? '0');
         $paymentReference = $data['payment_reference'] ?? null;
 
-        return DB::transaction(function () use ($data, $userId, $actor, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference) {
+        $receivedAt = isset($data['received_at']) ? Carbon::parse($data['received_at']) : now();
+        $treasury = $this->treasury ?? app(TreasuryService::class);
+        $needsCashLock = $purchaseType !== 'credit' && $paymentMethod === 'cash';
+
+        $runner = function () use ($data, $userId, $actor, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference, $receivedAt, $treasury) {
+            return DB::transaction(function () use ($data, $userId, $actor, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference, $receivedAt, $treasury) {
             $totalCost = Decimal::zero(2);
             $costByFarmer = [];
             $validatedItems = [];
@@ -100,8 +106,8 @@ class StockService
             }
 
             $receiving = StockReceiving::create([
-                'reference_no' => $data['reference_no'] ?? ('GRN-' . now()->format('ymd-His')),
-                'received_at' => $data['received_at'] ?? now(),
+                'reference_no' => $data['reference_no'] ?? ('GRN-' . $receivedAt->format('ymd-His')),
+                'received_at' => $receivedAt,
                 'notes' => $data['notes'] ?? null,
                 'purchase_type' => $purchaseType,
                 'payment_method' => Decimal::gt($payNowTotal, '0.00', 2) ? $paymentMethod : null,
@@ -192,6 +198,11 @@ class StockService
 
             return $receiving->load(['items.farmer', 'items.product.unit']);
         }, 3);
+        };
+
+        return $needsCashLock
+            ? $treasury->withCashDateLock($receivedAt->toDateString(), $runner)
+            : $runner();
     }
 
     public function adjust(int $batchId, string $type, int|float|string $quantity, string $reason, int $userId): StockAdjustment

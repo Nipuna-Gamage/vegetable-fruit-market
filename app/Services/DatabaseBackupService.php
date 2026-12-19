@@ -365,6 +365,56 @@ class DatabaseBackupService
             }
         }
 
+        // Export triggers
+        $triggers = $pdo->query('SHOW TRIGGERS')->fetchAll(PDO::FETCH_ASSOC);
+        if (!empty($triggers)) {
+            $out[] = 'DELIMITER ;;';
+            foreach ($triggers as $trg) {
+                $trgName = str_replace('`', '``', (string) ($trg['Trigger'] ?? ''));
+                if ($trgName === '') {
+                    continue;
+                }
+                $createTrgRow = $pdo->query("SHOW CREATE TRIGGER `{$trgName}`")->fetch(PDO::FETCH_ASSOC);
+                $createTrgSql = $createTrgRow['SQL Original Statement'] ?? null;
+                if ($createTrgSql) {
+                    // Strip DEFINER clause for cross-host restore portability
+                    $portableSql = preg_replace('/DEFINER=`[^`]+`@`[^`]+`\s+/i', '', (string) $createTrgSql);
+                    $out[] = "DROP TRIGGER IF EXISTS `{$trgName}`;;";
+                    $out[] = $portableSql . ';;';
+                }
+            }
+            $out[] = 'DELIMITER ;';
+            $out[] = '';
+        }
+
+        // Export stored procedures & functions for current DB
+        $currentDb = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
+        if ($currentDb !== '') {
+            $dbQuoted = $pdo->quote($currentDb);
+            foreach (['PROCEDURE', 'FUNCTION'] as $routineType) {
+                $statusRows = $pdo->query("SHOW {$routineType} STATUS WHERE Db = {$dbQuoted}")->fetchAll(PDO::FETCH_ASSOC);
+                if (!empty($statusRows)) {
+                    $out[] = 'DELIMITER ;;';
+                    foreach ($statusRows as $rRow) {
+                        $rName = str_replace('`', '``', (string) ($rRow['Name'] ?? ''));
+                        if ($rName === '') {
+                            continue;
+                        }
+                        $createRoutine = $pdo->query("SHOW CREATE {$routineType} `{$rName}`")->fetch(PDO::FETCH_ASSOC);
+                        $colKey = "Create " . ucfirst(strtolower($routineType));
+                        $createSql = $createRoutine[$colKey] ?? null;
+                        if ($createSql) {
+                            $portable = preg_replace('/DEFINER=`[^`]+`@`[^`]+`\s+/i', '', (string) $createSql);
+                            $out[] = "DROP {$routineType} IF EXISTS `{$rName}`;;";
+                            $out[] = $portable . ';;';
+                        }
+                    }
+                    $out[] = 'DELIMITER ;';
+                    $out[] = '';
+                }
+            }
+        }
+
         $out[] = 'SET FOREIGN_KEY_CHECKS=1;';
 
         return implode("\n", $out) . "\n";
@@ -399,7 +449,8 @@ class DatabaseBackupService
     }
 
     /**
-     * Split SQL file into individual statements safely while detecting unclosed quotes or block comments.
+     * Split SQL file into individual statements safely while handling DELIMITER directives
+     * and detecting unclosed quotes or block comments.
      *
      * @return array{statements: array<int, string>, unclosed_quote: bool, unclosed_block_comment: bool}
      */
@@ -407,10 +458,12 @@ class DatabaseBackupService
     {
         $statements = [];
         $current = '';
+        $delimiter = ';';
         $inSingleQuote = false;
         $inDoubleQuote = false;
         $inLineComment = false;
         $inBlockComment = false;
+        $sql = str_replace("\r\n", "\n", $sql);
         $len = strlen($sql);
 
         for ($i = 0; $i < $len; $i++) {
@@ -433,6 +486,17 @@ class DatabaseBackupService
             }
 
             if (!$inSingleQuote && !$inDoubleQuote) {
+                // Handle DELIMITER directives at line boundaries
+                if (($i === 0 || $sql[$i - 1] === "\n") && preg_match('/^[ \t]*DELIMITER[ \t]+(\S+)[ \t]*(?:\n|$)/i', substr($sql, $i, 64), $dm)) {
+                    if (trim($current) !== '') {
+                        $statements[] = $current;
+                        $current = '';
+                    }
+                    $delimiter = $dm[1];
+                    $i += strlen($dm[0]) - 1;
+                    continue;
+                }
+
                 if ($ch === '-' && $next === '-') {
                     $inLineComment = true;
                     $i++;
@@ -467,11 +531,13 @@ class DatabaseBackupService
                 $inDoubleQuote = !$inDoubleQuote;
             }
 
-            if ($ch === ';' && !$inSingleQuote && !$inDoubleQuote) {
+            $delimLen = strlen($delimiter);
+            if (!$inSingleQuote && !$inDoubleQuote && $delimLen > 0 && substr($sql, $i, $delimLen) === $delimiter) {
                 if (trim($current) !== '') {
                     $statements[] = $current;
                 }
                 $current = '';
+                $i += $delimLen - 1;
                 continue;
             }
 

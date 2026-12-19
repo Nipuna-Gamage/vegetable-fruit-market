@@ -231,27 +231,62 @@ class DatabaseBackupTest extends TestCase
 
         try {
             $pdo = DB::connection('restore_sandbox')->getPdo();
-            $pdo->exec('DROP TABLE IF EXISTS `sandbox_items`');
-            $pdo->exec('CREATE TABLE `sandbox_items` (`id` INT AUTO_INCREMENT PRIMARY KEY, `title` VARCHAR(100) NOT NULL)');
-            $pdo->exec("INSERT INTO `sandbox_items` (`title`) VALUES ('Original Apple')");
+            $pdo->exec('DROP TRIGGER IF EXISTS `trg_sandbox_child_count`');
+            $pdo->exec('DROP PROCEDURE IF EXISTS `sp_count_sandbox_children`');
+            $pdo->exec('DROP TABLE IF EXISTS `sandbox_children`');
+            $pdo->exec('DROP TABLE IF EXISTS `sandbox_parents`');
 
-            // 1) Take full-schema backup of separate DB
+            $pdo->exec('CREATE TABLE `sandbox_parents` (`id` INT AUTO_INCREMENT PRIMARY KEY, `title` VARCHAR(100) NOT NULL, `child_count` INT NOT NULL DEFAULT 0)');
+            $pdo->exec('CREATE TABLE `sandbox_children` (`id` INT AUTO_INCREMENT PRIMARY KEY, `parent_id` INT NOT NULL, `code` VARCHAR(40) NOT NULL, INDEX `idx_child_code` (`code`), CONSTRAINT `fk_sandbox_parent` FOREIGN KEY (`parent_id`) REFERENCES `sandbox_parents` (`id`) ON DELETE CASCADE)');
+            $pdo->exec('CREATE TRIGGER `trg_sandbox_child_count` AFTER INSERT ON `sandbox_children` FOR EACH ROW BEGIN UPDATE `sandbox_parents` SET `child_count` = `child_count` + 1 WHERE `id` = NEW.parent_id; END');
+            $pdo->exec('CREATE PROCEDURE `sp_count_sandbox_children`() BEGIN SELECT COUNT(*) AS total FROM `sandbox_children`; END');
+
+            $pdo->exec("INSERT INTO `sandbox_parents` (`title`, `child_count`) VALUES ('Original Apple', 0)");
+            $parentId = (int) $pdo->lastInsertId();
+            $pdo->exec("INSERT INTO `sandbox_children` (`parent_id`, `code`) VALUES ({$parentId}, 'BATCH-A1')");
+
+            // 1) Take full-schema backup (tables, data, indexes, foreign keys, triggers, procedures) of separate DB
             $snap = $service->createBackup($this->admin->id, 'sandbox-snap', 'restore_sandbox');
             $this->createdBackupFiles[] = $snap['filename'];
 
-            // 2) Mutate data on separate DB
-            $pdo->exec("DELETE FROM `sandbox_items`");
-            $pdo->exec("INSERT INTO `sandbox_items` (`title`) VALUES ('Modified Mango')");
+            // 2) Mutate & drop objects on separate DB before restoring
+            $pdo->exec('DROP TRIGGER IF EXISTS `trg_sandbox_child_count`');
+            $pdo->exec('DROP PROCEDURE IF EXISTS `sp_count_sandbox_children`');
+            $pdo->exec('DELETE FROM `sandbox_children`');
+            $pdo->exec('DELETE FROM `sandbox_parents`');
+            $pdo->exec("INSERT INTO `sandbox_parents` (`title`, `child_count`) VALUES ('Modified Mango', 0)");
 
-            // 3) Restore snapshot -> auto-creates pre-restore containing 'Modified Mango' & restores 'Original Apple'
+            // 3) Restore snapshot -> auto-creates pre-restore containing 'Modified Mango' & restores everything
             $result = $service->restoreBackup($snap['filename'], $this->admin->id, true, 'restore_sandbox');
             $this->createdBackupFiles[] = $result['pre_restore_filename'];
 
             $preSql = File::get($service->resolveSafeBackupPath($result['pre_restore_filename'], true));
             $this->assertStringContainsString('Modified Mango', $preSql);
 
-            $titles = $pdo->query('SELECT `title` FROM `sandbox_items`')->fetchAll(\PDO::FETCH_COLUMN);
-            $this->assertSame(['Original Apple'], $titles);
+            // Verify table data restored
+            $parents = $pdo->query('SELECT `id`, `title`, `child_count` FROM `sandbox_parents`')->fetchAll(\PDO::FETCH_ASSOC);
+            $this->assertCount(1, $parents);
+            $this->assertSame('Original Apple', $parents[0]['title']);
+            $this->assertSame(1, (int) $parents[0]['child_count']);
+
+            // Verify indexes restored
+            $indexes = collect($pdo->query('SHOW INDEX FROM `sandbox_children`')->fetchAll(\PDO::FETCH_ASSOC))->pluck('Key_name')->all();
+            $this->assertContains('idx_child_code', $indexes);
+
+            // Verify foreign key constraint restored
+            $fkCount = (int) $pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = '{$sandboxDb}' AND TABLE_NAME = 'sandbox_children' AND CONSTRAINT_NAME = 'fk_sandbox_parent'")->fetchColumn();
+            $this->assertSame(1, $fkCount);
+
+            // Verify trigger restored AND fires on post-restore insert
+            $triggers = collect($pdo->query('SHOW TRIGGERS')->fetchAll(\PDO::FETCH_ASSOC))->pluck('Trigger')->all();
+            $this->assertContains('trg_sandbox_child_count', $triggers);
+            $pdo->exec("INSERT INTO `sandbox_children` (`parent_id`, `code`) VALUES ({$parentId}, 'BATCH-A2')");
+            $updatedCount = (int) $pdo->query("SELECT `child_count` FROM `sandbox_parents` WHERE `id` = {$parentId}")->fetchColumn();
+            $this->assertSame(2, $updatedCount);
+
+            // Verify stored procedure restored and callable
+            $procResult = $pdo->query('CALL `sp_count_sandbox_children`()')->fetch(\PDO::FETCH_ASSOC);
+            $this->assertSame(2, (int) $procResult['total']);
 
             // 4) Runtime SQL failure during restore triggers safe recovery guidance + audit log without leaking credentials
             $badRuntimeName = 'upload-' . now()->format('Ymd-His') . '-bad-runtime.sql';

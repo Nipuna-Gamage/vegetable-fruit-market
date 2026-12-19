@@ -49,8 +49,14 @@ class SalesService
         }
 
         $canOverridePrice = $actor->can('override pos price');
+        $soldAt = now();
+        $effectiveChannel = $requestedMethod === 'credit'
+            ? ($data['down_payment_method'] ?? 'cash')
+            : $requestedMethod;
+        $needsCashLock = $effectiveChannel === 'cash' && Decimal::gt(Decimal::money($data['paid_amount'] ?? '0'), '0.00', 2);
 
-        return DB::transaction(function () use ($data, $userId, $canOverridePrice) {
+        $runner = function () use ($data, $userId, $canOverridePrice, $soldAt) {
+            return DB::transaction(function () use ($data, $userId, $canOverridePrice, $soldAt) {
             // Aggregate quantities per batch first to prevent duplicate-line overselling
             $requestedByBatch = [];
             foreach ($data['items'] as $line) {
@@ -166,9 +172,9 @@ class SalesService
             }
 
             $sale = Sale::create([
-                'invoice_no' => 'INV-' . now()->format('ymd-His') . '-' . random_int(100, 999),
+                'invoice_no' => 'INV-' . $soldAt->format('ymd-His') . '-' . random_int(100, 999),
                 'customer_id' => $customer?->id,
-                'sold_at' => now(),
+                'sold_at' => $soldAt,
                 'status' => 'completed',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
@@ -249,6 +255,11 @@ class SalesService
 
             return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.product', 'payments', 'creator', 'customer']);
         }, 3);
+        };
+
+        return $needsCashLock
+            ? $this->treasury->withCashDateLock($soldAt->toDateString(), $runner)
+            : $runner();
     }
 
     /**
@@ -265,7 +276,10 @@ class SalesService
             throw ValidationException::withMessages(['reason' => 'A void reason is required.']);
         }
 
-        return DB::transaction(function () use ($saleId, $userId, $reason) {
+        $now = now();
+
+        return $this->treasury->withCashDateLock($now->toDateString(), function () use ($saleId, $userId, $reason, $now) {
+            return DB::transaction(function () use ($saleId, $userId, $reason, $now) {
             $sale = Sale::query()->lockForUpdate()->with(['items', 'payments'])->findOrFail($saleId);
 
             if ($sale->status === 'voided') {
@@ -290,7 +304,6 @@ class SalesService
                 }
             }
 
-            $now = now();
             $reversedTotal = Decimal::zero(2);
 
             // Reverse all non-reversed payments associated with this sale
@@ -454,5 +467,6 @@ class SalesService
 
             return $sale->fresh(['items.batch.farmer', 'items.product', 'payments', 'creator', 'voidedBy', 'customer']);
         }, 3);
+        });
     }
 }

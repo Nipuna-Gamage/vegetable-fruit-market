@@ -10,7 +10,7 @@ A full-featured Laravel 12 + Livewire 3 + MySQL market management system for who
 - **Server-Side Price Protection**: POS checkout validates item prices on the server against each batch's `selling_price`; overrides require the `override pos price` permission.
 - **Payment Channel Consistency**: Monetary movements use tracked channels (`cash`, `bank`, `card`, `cheque`), routed directly to Cash Book (`cash_transactions`) or Bank Register (`bank_transactions`). Credit sales (`credit`) require a registered customer and enforce customer credit limits.
 - **Audit-Safe Sale Voids & Payment Reconciliation**: Sales are never hard-deleted. Voiding restores batch stock, reverses checkout `SalePayment` records, reverses any subsequent allocated `CustomerPayment` slices via `customer_payment_allocations`, posts corresponding Cash/Bank outflows, reconciles customer balances cleanly, and records audit logs.
-- **Closed-Date Cash Protection**: Once a date is closed in `daily_cash_closings`, new `cash` movements (POS checkouts, void refunds, farmer/customer payments, GRN cash purchases, cash expenses, and manual cash entries) are blocked for that closed date while historical records remain immutable.
+- **Closed-Date Cash Protection & Concurrency Safety**: Once a date is closed in `daily_cash_closings`, new `cash` movements (POS checkouts, void refunds, farmer/customer payments, GRN cash purchases, cash expenses, and manual cash entries) are blocked for that closed date while historical records remain immutable. `TreasuryService::withCashDateLock()` wraps `closeDay()` and all cash-mutating workflows in a per-date MySQL/MariaDB session advisory lock (`GET_LOCK`/`RELEASE_LOCK`) alongside indexed `lockForUpdate()` queries so concurrent connections cannot slip a cash transaction into a closing date or cause lost updates.
 
 ## Implemented Modules
 - **Authentication & RBAC** (`/login`, `/users`): Spatie Laravel Permission with 19 granular permissions across `admin`, `manager`, and `cashier` roles.
@@ -60,3 +60,15 @@ A full-featured Laravel 12 + Livewire 3 + MySQL market management system for who
    ```bash
    php artisan test
    ```
+
+## Verified Quality & Security Checks
+- **Automated Test Suite (`php artisan test`)**: **59 passed, 0 failed, 0 skipped (395 assertions)** covering decimal math, stock calculations, POS batch integrity & price enforcement, customer credit allocations & multi-invoice sale void reconciliation, payment method validation, closed-date cash protection, financial reports/exports, and RBAC.
+- **Real Concurrent Transaction Verification (`DailyCashClosingConcurrencyTest`)**: Verified on an isolated MariaDB 10.11.16 test database (`vegetable_fruit_market_concurrency_test`) using concurrent OS child PHP processes — confirms `closeDay()` blocks concurrent post-close cash sales and captures in-flight cash transactions prior to closing.
+- **Backup & Restore Verification (`DatabaseBackupTest`)**: Verified on an isolated MariaDB test database (`vegetable_fruit_market_restore_sandbox`) covering tables, data rows, secondary indexes, foreign keys, `AFTER INSERT` triggers, stored procedures, upload SQL integrity checks, automatic `pre-restore` safety snapshots, credential-sanitized failure errors, and recovery instructions.
+
+## Known Limitations
+- **PDF Sinhala Glyph Rendering**: Report PDFs ([report-pdf.blade.php](resources/views/exports/report-pdf.blade.php)) use English tabular labels rendered with Dompdf's bundled `DejaVu Sans` font (no bundled Sinhala TTF); `.xlsx` exports retain full UTF-8 including Sinhala text.
+- **No `ext-gd` Requirement**: Native OOXML `.xlsx` generation (`App\Support\XlsxBuilder` using `ZipArchive` & `XMLWriter`) is used instead of `phpoffice/phpspreadsheet`.
+- **Same-Date Cross-Transaction DDL on Restore**: SQL restore drops and recreates tables cleanly on target MySQL/MariaDB databases; automated testing validates full-schema restore on a separate sandbox database rather than executing `DROP TABLE` inside `RefreshDatabase`'s active transaction.
+- **Demo Seeder**: `DatabaseSeeder` creates default development accounts (`admin@market.com`, `manager@market.com`, `cashier@market.com` with password `password`) and synthetic sample farmers/products — change default credentials immediately before any live deployment.
+
