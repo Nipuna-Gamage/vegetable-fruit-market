@@ -37,7 +37,7 @@ class SalesList extends Component
     {
         abort_unless(Auth::user()?->canAny(['manage pos', 'void sales']), 403);
         $this->selectedSaleId = $saleId;
-        $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy'])->find($saleId);
+        $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy', 'customer'])->find($saleId);
         $this->showDetailsModal = true;
     }
 
@@ -75,7 +75,7 @@ class SalesList extends Component
             session()->flash('success', 'Sale successfully voided. Stock and payments have been reversed.');
             $this->closeVoidModal();
             if ($this->selectedSale && $this->selectedSale->id === $this->voidSaleId) {
-                $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy'])->find($this->voidSaleId);
+                $this->selectedSale = Sale::with(['items.batch.farmer', 'items.product.unit', 'payments', 'creator', 'voidedBy', 'customer'])->find($this->voidSaleId);
             }
         } catch (\Exception $e) {
             $this->addError('voidReason', $e->getMessage());

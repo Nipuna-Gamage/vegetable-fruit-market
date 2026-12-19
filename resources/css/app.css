@@ -73,7 +73,7 @@ body.app-shell-body {
 
 @media print {
     @page {
-        margin: 8mm;
+        margin: 4mm;
     }
 
     html {
@@ -113,10 +113,17 @@ body.app-shell-body {
         max-height: none !important;
         overflow: visible !important;
         width: 100% !important;
-        max-width: 80mm !important;
+        max-width: 78mm !important;
         margin: 0 auto !important;
         padding: 2mm !important;
         color: #000000 !important;
+        background: #ffffff !important;
+    }
+
+    .thermal-bill,
+    .thermal-bill * {
+        color: #000000 !important;
+        border-color: #000000 !important;
     }
 
     .print-invoice-card {

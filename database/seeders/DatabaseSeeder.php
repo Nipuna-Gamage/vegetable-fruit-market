@@ -47,6 +47,7 @@ class DatabaseSeeder extends Seeder
             'manage bank register',
             'manage backups',
             'manage users',
+            'manage settings',
         ];
 
         foreach ($permissions as $perm) {

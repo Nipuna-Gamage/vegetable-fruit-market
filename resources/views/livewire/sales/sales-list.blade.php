@@ -118,62 +118,25 @@
     <!-- Invoice Details Modal -->
     @if($showDetailsModal && $selectedSale)
         <div class="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div class="print-invoice-card w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-                <div class="flex justify-between items-start border-b border-slate-200 pb-3">
-                    <div>
-                        <div class="text-xs font-semibold text-emerald-700">🥬 Market Manager · Vegetable & Fruit System</div>
-                        <h2 class="text-xl font-bold text-slate-900 mt-0.5">බිල්පත: {{ $selectedSale->invoice_no }}</h2>
-                        <p class="text-xs text-slate-500">දිනය: {{ $selectedSale->sold_at->format('Y-m-d h:i A') }} · කැෂියර්: {{ $selectedSale->creator->name ?? 'Cashier' }}</p>
-                    </div>
-                    <button wire:click="closeDetailsModal" class="no-print text-slate-400 hover:text-slate-600 text-lg">✕</button>
+            <div class="print-receipt-card w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="no-print flex justify-between items-center border-b border-slate-200 pb-2">
+                    <h2 class="text-sm font-bold text-slate-800">බිල්පත් පෙරදසුන — {{ $selectedSale->invoice_no }}</h2>
+                    <button wire:click="closeDetailsModal" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
                 </div>
 
                 @if($selectedSale->status === 'voided')
-                    <div class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
+                    <div class="no-print rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
                         <strong>අවලංගු කළ බිල්පතකි (VOIDED)</strong> - {{ $selectedSale->voided_at?->format('M d, Y h:i A') }} ({{ $selectedSale->voidedBy->name ?? 'User' }})<br>
                         <strong>හේතුව:</strong> {{ $selectedSale->void_reason }}
                     </div>
                 @endif
 
-                <div class="border rounded-lg overflow-hidden">
-                    <table class="w-full text-xs text-left">
-                        <thead class="bg-slate-50 border-b text-slate-500">
-                            <tr>
-                                <th class="p-2">භාණ්ඩය</th>
-                                <th class="p-2">ගොවියා / Batch</th>
-                                <th class="p-2 text-right">ප්‍රමාණය</th>
-                                <th class="p-2 text-right">මිල</th>
-                                <th class="p-2 text-right">එකතුව</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            @foreach($selectedSale->items as $item)
-                                <tr>
-                                    <td class="p-2 font-medium">{{ $item->product->name }}</td>
-                                    <td class="p-2 text-slate-500">{{ $item->batch->farmer->name ?? 'Unknown' }} (Batch #{{ $item->stock_receiving_item_id }})</td>
-                                    <td class="p-2 text-right">{{ $item->quantity }} {{ $item->product->unit->symbol ?? '' }}</td>
-                                    <td class="p-2 text-right">Rs {{ number_format((float)$item->unit_price, 2) }}</td>
-                                    <td class="p-2 text-right font-semibold">Rs {{ number_format((float)$item->line_total, 2) }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="space-y-1 text-sm text-right pr-2">
-                    <div class="flex justify-between text-slate-500"><span>උප එකතුව:</span><span>Rs {{ number_format((float)$selectedSale->subtotal, 2) }}</span></div>
-                    @if((float)$selectedSale->discount > 0)
-                        <div class="flex justify-between text-rose-600"><span>වට්ටම:</span><span>- Rs {{ number_format((float)$selectedSale->discount, 2) }}</span></div>
-                    @endif
-                    <div class="flex justify-between text-base font-bold text-slate-900 border-t pt-1"><span>මුළු මුදල:</span><span>Rs {{ number_format((float)$selectedSale->total, 2) }}</span></div>
-                    <div class="flex justify-between text-slate-600"><span>ගෙවූ මුදල:</span><span>Rs {{ number_format((float)$selectedSale->paid_amount, 2) }}</span></div>
-                    @if((float)$selectedSale->balance_amount > 0)
-                        <div class="flex justify-between text-rose-600 font-semibold"><span>හිඟ මුදල:</span><span>Rs {{ number_format((float)$selectedSale->balance_amount, 2) }}</span></div>
-                    @endif
+                <div class="mx-auto max-w-[330px] border border-slate-200 rounded-lg p-4 bg-white print:border-0 print:p-0 print:max-w-none">
+                    @include('components.bill-receipt', ['sale' => $selectedSale])
                 </div>
 
                 @if($selectedSale->payments->isNotEmpty())
-                    <div class="border rounded-lg overflow-hidden">
+                    <div class="no-print border rounded-lg overflow-hidden">
                         <table class="w-full text-xs text-left">
                             <thead class="bg-slate-50 border-b text-slate-500">
                                 <tr>

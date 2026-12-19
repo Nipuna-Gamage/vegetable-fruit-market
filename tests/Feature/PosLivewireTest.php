@@ -115,4 +115,45 @@ class PosLivewireTest extends TestCase
             'total' => 320.00,
         ]);
     }
+
+    public function test_pos_receipt_and_sales_reprint_render_custom_bill_template_with_savings(): void
+    {
+        $this->actingAs($this->manager);
+
+        // Regular batch selling price is 160.00; manager sells 1 kg at 150.00 (10.00 line saving)
+        // Customer tenders 500.00 -> change 350.00, customer savings (ඔබට ලැබුණ ලාභය) = 10.00
+        $component = Livewire::test(CreateSale::class)
+            ->call('addBatch', $this->batch->id)
+            ->set('cart.' . $this->batch->id . '.quantity', '1.000')
+            ->set('cart.' . $this->batch->id . '.unit_price', '150.00')
+            ->set('paidAmount', '500.00')
+            ->call('checkout')
+            ->assertHasNoErrors()
+            ->assertSet('showReceiptModal', true)
+            ->assertSee('THARINDU SUPER MART')
+            ->assertSee('041 228 6666')
+            ->assertSee('tharindusupermart@gmail.com')
+            ->assertSee('ප්‍රමාණය')
+            ->assertSee('අපේ මිල')
+            ->assertSee('ලැබුණ ගණන')
+            ->assertSee('ඉතිරි මුදල')
+            ->assertSee('ඔබට ලැබුණ ලාභය')
+            ->assertSee('500.00')
+            ->assertSee('350.00')
+            ->assertSee('160.00')
+            ->assertSee('150.00')
+            ->assertSee('10.00')
+            ->assertSee('ස්තුතියි නැවත එන්න')
+            ->assertSee('SOFTWARE BY');
+
+        $sale = \App\Models\Sale::latest('id')->firstOrFail();
+
+        Livewire::test(\App\Livewire\Sales\SalesList::class)
+            ->call('viewSale', $sale->id)
+            ->assertSet('showDetailsModal', true)
+            ->assertSee('THARINDU SUPER MART')
+            ->assertSee('අපේ මිල')
+            ->assertSee('ඔබට ලැබුණ ලාභය')
+            ->assertSee('10.00');
+    }
 }

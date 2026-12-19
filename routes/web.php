@@ -25,6 +25,7 @@ use App\Livewire\Treasury\DailyCashClosingIndex;
 use App\Http\Controllers\BackupDownloadController;
 use App\Http\Controllers\ReportExportController;
 use App\Livewire\Admin\DatabaseBackup;
+use App\Livewire\Admin\ReceiptSettings;
 use App\Livewire\Users\UserList;
 
 // Guest Authentication
@@ -117,4 +118,8 @@ Route::middleware('auth')->group(function () {
             ->where('filename', '[A-Za-z0-9._-]+')
             ->name('backups.download');
     });
+
+    Route::get('/settings/receipt', ReceiptSettings::class)
+        ->middleware('permission:manage settings|manage users')
+        ->name('settings.receipt');
 });
