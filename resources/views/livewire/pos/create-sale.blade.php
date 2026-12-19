@@ -38,7 +38,7 @@
                 <div class="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-96 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-2xl space-y-2.5">
                     @forelse($products as $product)
                         @php
-                            $availableBatches = $product->batches->filter(fn($b) => (float)$b->remaining_quantity > 0);
+                            $availableBatches = $product->batches->filter(fn($b) => $b->isAvailableForPos());
                         @endphp
                         <div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             <div class="flex justify-between items-center mb-2">
@@ -50,14 +50,21 @@
                                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                                     @foreach($availableBatches as $batch)
                                         <button type="button" wire:click="addBatch({{ $batch->id }})"
-                                                class="rounded-lg border border-slate-200 bg-white p-2.5 text-left hover:border-emerald-500 hover:bg-emerald-50/60 transition group">
-                                            <div class="flex justify-between items-start">
+                                                class="rounded-lg border {{ $batch->isOpenUnweighed() ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white' }} p-2.5 text-left hover:border-emerald-500 hover:bg-emerald-50/60 transition group">
+                                            <div class="flex justify-between items-start gap-1">
                                                 <span class="block font-semibold text-xs text-slate-800 group-hover:text-emerald-800">{{ $batch->farmer->name }}</span>
-                                                <span class="font-mono text-xs text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">#{{ $batch->id }}</span>
+                                                <span class="font-mono text-xs text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">#{{ $batch->id }}</span>
                                             </div>
-                                            <div class="mt-1 flex justify-between items-center text-xs">
-                                                <span class="text-slate-500">තොගය: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
-                                                <span class="font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($batch->selling_price, 2) }}</span>
+                                            <div class="mt-1 flex justify-between items-center text-xs gap-1">
+                                                @if($batch->isOpenUnweighed())
+                                                    <span class="text-amber-700 font-medium">නොමැන්න (විකුණූ: {{ $batch->quantity_sold }})</span>
+                                                    <span class="font-bold text-emerald-700">
+                                                        {{ \App\Support\Decimal::gt($batch->selling_price, '0.00', 2) ? 'Rs ' . \App\Support\Decimal::format($batch->selling_price, 2) : 'POS හි මිල' }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-slate-500">තොගය: <strong class="text-slate-800">{{ $batch->remaining_quantity }}</strong></span>
+                                                    <span class="font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($batch->selling_price, 2) }}</span>
+                                                @endif
                                             </div>
                                         </button>
                                     @endforeach
@@ -90,22 +97,34 @@
                         <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50">
                             <div class="min-w-0 flex-1">
                                 <p class="font-bold text-sm text-slate-900">{{ $line['product'] }} <span class="text-xs font-normal text-slate-400">{{ $line['unit'] ? '(' . $line['unit'] . ')' : '' }}</span></p>
-                                <p class="text-xs text-slate-500">{{ $line['farmer'] }} · Batch #{{ $line['batch_id'] }} · උපරිම {{ $line['available'] }}</p>
+                                <p class="text-xs text-slate-500">
+                                    {{ $line['farmer'] }} · Batch #{{ $line['batch_id'] }}
+                                    @if($line['is_unweighed'] ?? false)
+                                        · <span class="font-semibold text-amber-700">මුලින් නොමැන්න තොග (මිල වෙනස් කළ හැක)</span>
+                                    @else
+                                        · උපරිම {{ $line['available'] }}
+                                    @endif
+                                </p>
                             </div>
 
                             <div class="flex flex-wrap sm:flex-nowrap items-end gap-2.5">
                                 <div class="w-28">
                                     <label class="text-[11px] text-slate-500 block mb-0.5">ප්‍රමාණය</label>
-                                    <input type="number" min="0.001" max="{{ $line['available'] }}" step="0.001"
+                                    <input type="number" min="0.001"
+                                           @if(!($line['is_unweighed'] ?? false) && $line['available'] !== null) max="{{ $line['available'] }}" @endif
+                                           step="0.001"
                                            wire:model.live.debounce.300ms="cart.{{ $key }}.quantity"
                                            class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                                 </div>
                                 <div class="w-28">
                                     <label class="text-[11px] text-slate-500 block mb-0.5">මිල (Rs)</label>
+                                    @php
+                                        $canEditPrice = ($line['is_unweighed'] ?? false) || auth()->user()?->can('override pos price');
+                                    @endphp
                                     <input type="number" min="0.01" step="0.01"
                                            wire:model.live.debounce.300ms="cart.{{ $key }}.unit_price"
-                                           @readonly(!auth()->user()?->can('override pos price'))
-                                           class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none {{ !auth()->user()?->can('override pos price') ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : '' }}">
+                                           @readonly(!$canEditPrice)
+                                           class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none {{ !$canEditPrice ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : '' }}">
                                 </div>
                                 <div class="w-28 text-right pb-1.5">
                                     <span class="block text-[11px] text-slate-400">එකතුව</span>

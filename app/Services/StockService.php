@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
 use App\Models\FarmerPayment;
+use App\Models\SaleItem;
 use App\Models\StockAdjustment;
 use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
@@ -31,13 +32,21 @@ class StockService
             throw ValidationException::withMessages(['items' => 'At least one receiving item is required.']);
         }
 
-        $purchaseType = $data['purchase_type'] ?? 'credit';
-        if (!in_array($purchaseType, ['credit', 'partial', 'paid'], true)) {
+        $intakeMode = $data['intake_mode'] ?? 'weighed';
+        if (!in_array($intakeMode, ['weighed', 'unweighed'], true)) {
+            throw ValidationException::withMessages(['intake_mode' => 'Invalid intake mode selected.']);
+        }
+
+        $purchaseType = $intakeMode === 'unweighed'
+            ? 'consignment'
+            : ($data['purchase_type'] ?? 'credit');
+
+        if (!in_array($purchaseType, ['credit', 'partial', 'paid', 'consignment'], true)) {
             throw ValidationException::withMessages(['purchase_type' => 'Invalid purchase type selected.']);
         }
 
         $paymentMethod = $data['payment_method'] ?? 'cash';
-        if ($purchaseType !== 'credit' && !in_array($paymentMethod, TreasuryService::SUPPORTED_CHANNELS, true)) {
+        if (!in_array($purchaseType, ['credit', 'consignment'], true) && !in_array($paymentMethod, TreasuryService::SUPPORTED_CHANNELS, true)) {
             throw ValidationException::withMessages([
                 'payment_method' => "Unsupported payment method '{$paymentMethod}'.",
             ]);
@@ -47,15 +56,48 @@ class StockService
 
         $receivedAt = isset($data['received_at']) ? Carbon::parse($data['received_at']) : now();
         $treasury = $this->treasury ?? app(TreasuryService::class);
-        $needsCashLock = $purchaseType !== 'credit' && $paymentMethod === 'cash';
+        $needsCashLock = !in_array($purchaseType, ['credit', 'consignment'], true) && $paymentMethod === 'cash';
 
-        $runner = function () use ($data, $userId, $actor, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference, $receivedAt, $treasury) {
-            return DB::transaction(function () use ($data, $userId, $actor, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference, $receivedAt, $treasury) {
+        $runner = function () use ($data, $userId, $actor, $intakeMode, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference, $receivedAt, $treasury) {
+            return DB::transaction(function () use ($data, $userId, $actor, $intakeMode, $purchaseType, $paymentMethod, $requestedPaid, $paymentReference, $receivedAt, $treasury) {
             $totalCost = Decimal::zero(2);
             $costByFarmer = [];
             $validatedItems = [];
+            $hasUnweighed = false;
 
             foreach ($data['items'] as $item) {
+                $itemMode = $item['intake_mode'] ?? $intakeMode;
+                if (!in_array($itemMode, ['weighed', 'unweighed'], true)) {
+                    throw ValidationException::withMessages(['items' => 'Invalid item intake mode.']);
+                }
+
+                $farmerId = (int) ($item['farmer_id'] ?? 0);
+                $productId = (int) ($item['product_id'] ?? 0);
+                if ($farmerId <= 0 || $productId <= 0) {
+                    throw ValidationException::withMessages(['items' => 'Vendor/farmer and product are required for every line.']);
+                }
+
+                if ($itemMode === 'unweighed') {
+                    $hasUnweighed = true;
+                    $sellingPrice = Decimal::money($item['selling_price'] ?? '0');
+                    if (Decimal::lt($sellingPrice, '0.00', 2)) {
+                        throw ValidationException::withMessages(['items' => 'Selling price cannot be negative.']);
+                    }
+
+                    $validatedItems[] = [
+                        'farmer_id' => $farmerId,
+                        'product_id' => $productId,
+                        'intake_mode' => 'unweighed',
+                        'quantity_received' => Decimal::zero(3),
+                        'buying_price' => Decimal::zero(2),
+                        'selling_price' => $sellingPrice,
+                        'settlement_status' => 'open',
+                        'line_cost' => Decimal::zero(2),
+                    ];
+                    $costByFarmer[$farmerId] = $costByFarmer[$farmerId] ?? Decimal::zero(2);
+                    continue;
+                }
+
                 $qty = Decimal::qty($item['quantity_received'] ?? '0');
                 $buyingPrice = Decimal::money($item['buying_price'] ?? '0');
                 $sellingPrice = Decimal::money($item['selling_price'] ?? '0');
@@ -64,19 +106,26 @@ class StockService
                     throw ValidationException::withMessages(['items' => 'Quantity and prices must be greater than zero.']);
                 }
 
-                $farmerId = (int) $item['farmer_id'];
                 $lineCost = Decimal::mul($qty, $buyingPrice, 2);
                 $totalCost = Decimal::add($totalCost, $lineCost, 2);
                 $costByFarmer[$farmerId] = Decimal::add($costByFarmer[$farmerId] ?? Decimal::zero(2), $lineCost, 2);
 
                 $validatedItems[] = [
                     'farmer_id' => $farmerId,
-                    'product_id' => (int) $item['product_id'],
+                    'product_id' => $productId,
+                    'intake_mode' => 'weighed',
                     'quantity_received' => $qty,
                     'buying_price' => $buyingPrice,
                     'selling_price' => $sellingPrice,
+                    'settlement_status' => 'settled',
                     'line_cost' => $lineCost,
                 ];
+            }
+
+            if ($hasUnweighed && $purchaseType !== 'consignment') {
+                throw ValidationException::withMessages([
+                    'purchase_type' => 'Unweighed consignment batches are settled after sale and cannot be paid upfront.',
+                ]);
             }
 
             $payNowTotal = Decimal::zero(2);
@@ -125,26 +174,30 @@ class StockService
                 $batch = $receiving->items()->create([
                     'farmer_id' => $item['farmer_id'],
                     'product_id' => $item['product_id'],
+                    'intake_mode' => $item['intake_mode'],
                     'quantity_received' => $item['quantity_received'],
                     'quantity_sold' => Decimal::zero(3),
                     'quantity_damaged' => Decimal::zero(3),
                     'quantity_returned' => Decimal::zero(3),
                     'buying_price' => $item['buying_price'],
                     'selling_price' => $item['selling_price'],
+                    'settlement_status' => $item['settlement_status'],
                 ]);
 
-                // Credit farmer account for the goods received
-                FarmerAccountEntry::create([
-                    'farmer_id' => $item['farmer_id'],
-                    'entry_type' => 'receiving',
-                    'source_type' => StockReceivingItem::class,
-                    'source_id' => $batch->id,
-                    'debit' => Decimal::zero(2),
-                    'credit' => $item['line_cost'],
-                    'entry_date' => now()->toDateString(),
-                    'description' => "GRN {$receiving->reference_no} Batch #{$batch->id}: {$item['quantity_received']} units @ Rs {$item['buying_price']}",
-                    'created_by' => $userId,
-                ]);
+                // Credit farmer account immediately only for weighed batches with known cost
+                if ($item['intake_mode'] === 'weighed' && Decimal::gt($item['line_cost'], '0.00', 2)) {
+                    FarmerAccountEntry::create([
+                        'farmer_id' => $item['farmer_id'],
+                        'entry_type' => 'receiving',
+                        'source_type' => StockReceivingItem::class,
+                        'source_id' => $batch->id,
+                        'debit' => Decimal::zero(2),
+                        'credit' => $item['line_cost'],
+                        'entry_date' => now()->toDateString(),
+                        'description' => "GRN {$receiving->reference_no} Batch #{$batch->id}: {$item['quantity_received']} units @ Rs {$item['buying_price']}",
+                        'created_by' => $userId,
+                    ]);
+                }
             }
 
             $treasury = $this->treasury ?? app(TreasuryService::class);
@@ -272,8 +325,197 @@ class StockService
         }, 3);
     }
 
+    public function settleUnweighedBatch(int $batchId, array $data, int $userId): StockReceivingItem
+    {
+        $actor = User::findOrFail($userId);
+        if (!$actor->can('manage stock')) {
+            throw new AuthorizationException('Unauthorized to settle unweighed stock batches.');
+        }
+
+        $mode = $data['settlement_mode'] ?? 'commission';
+        if (!in_array($mode, ['rate', 'commission'], true)) {
+            throw ValidationException::withMessages(['settlement_mode' => 'Invalid settlement calculation mode.']);
+        }
+
+        $payNow = (bool) ($data['pay_now'] ?? false);
+        $payMethod = $data['payment_method'] ?? 'cash';
+        $payAmount = $payNow ? Decimal::money($data['pay_amount'] ?? '0') : Decimal::zero(2);
+        $payRef = $data['payment_reference'] ?? null;
+        $settledAt = isset($data['settled_at']) ? Carbon::parse($data['settled_at']) : now();
+
+        if ($payNow && Decimal::gt($payAmount, '0.00', 2)) {
+            if (!$actor->can('manage farmer payments')) {
+                throw new AuthorizationException('Unauthorized to record farmer payments during settlement.');
+            }
+            if (!in_array($payMethod, TreasuryService::SUPPORTED_CHANNELS, true)) {
+                throw ValidationException::withMessages([
+                    'payment_method' => "Unsupported payment method '{$payMethod}'.",
+                ]);
+            }
+        }
+
+        $treasury = $this->treasury ?? app(TreasuryService::class);
+        $needsCashLock = $payNow && $payMethod === 'cash' && Decimal::gt($payAmount, '0.00', 2);
+
+        $runner = function () use ($batchId, $data, $userId, $mode, $payNow, $payMethod, $payAmount, $payRef, $settledAt) {
+            return DB::transaction(function () use ($batchId, $data, $userId, $mode, $payNow, $payMethod, $payAmount, $payRef, $settledAt) {
+                $batch = StockReceivingItem::query()
+                    ->lockForUpdate()
+                    ->with(['product', 'farmer', 'receiving'])
+                    ->findOrFail($batchId);
+
+                if ($batch->intake_mode !== 'unweighed') {
+                    throw ValidationException::withMessages(['batch' => "Batch #{$batch->id} is not an unweighed consignment batch."]);
+                }
+                if ($batch->settlement_status !== 'open') {
+                    throw ValidationException::withMessages(['batch' => "Batch #{$batch->id} is already settled."]);
+                }
+
+                $farmer = Farmer::query()->lockForUpdate()->findOrFail($batch->farmer_id);
+                $receiving = StockReceiving::query()->lockForUpdate()->findOrFail($batch->stock_receiving_id);
+
+                $saleItems = SaleItem::query()
+                    ->where('stock_receiving_item_id', $batch->id)
+                    ->whereHas('sale', fn ($q) => $q->where('status', 'completed'))
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $soldQty = Decimal::sum($saleItems->pluck('quantity'), 3);
+                $grossSales = Decimal::sum($saleItems->pluck('line_total'), 2);
+
+                if (!Decimal::gt($soldQty, '0.000', 3)) {
+                    $payableAmount = Decimal::zero(2);
+                    $unitBuyingPrice = Decimal::zero(2);
+                    $commissionRate = $mode === 'commission' ? Decimal::money($data['commission_rate'] ?? '0') : Decimal::zero(2);
+                } elseif ($mode === 'rate') {
+                    $unitBuyingPrice = Decimal::money($data['buying_price'] ?? '0');
+                    if (!Decimal::gt($unitBuyingPrice, '0.00', 2)) {
+                        throw ValidationException::withMessages([
+                            'buying_price' => 'Buying rate per unit must be greater than zero when sales exist.',
+                        ]);
+                    }
+                    $payableAmount = Decimal::mul($soldQty, $unitBuyingPrice, 2);
+                    $commissionRate = Decimal::zero(2);
+                } else {
+                    $commissionRate = Decimal::money($data['commission_rate'] ?? '0');
+                    if (Decimal::lt($commissionRate, '0.00', 2) || Decimal::gte($commissionRate, '100.00', 2)) {
+                        throw ValidationException::withMessages([
+                            'commission_rate' => 'Commission percentage must be between 0 and 99.99%.',
+                        ]);
+                    }
+                    $commissionFee = Decimal::div(Decimal::mul($grossSales, $commissionRate, 4), '100', 2);
+                    $payableAmount = Decimal::max('0.00', Decimal::sub($grossSales, $commissionFee, 2), 2);
+                    $unitBuyingPrice = Decimal::div($payableAmount, $soldQty, 2);
+                }
+
+                if ($payNow && Decimal::gt($payAmount, $payableAmount, 2)) {
+                    throw ValidationException::withMessages([
+                        'pay_amount' => "Immediate payout (Rs " . Decimal::format($payAmount, 2) . ") cannot exceed calculated payable (Rs " . Decimal::format($payableAmount, 2) . ").",
+                    ]);
+                }
+
+                // Backfill exact settled COGS across completed sale items on this batch
+                $itemCount = $saleItems->count();
+                if ($itemCount > 0) {
+                    $allocatedCost = Decimal::zero(2);
+                    foreach ($saleItems->values() as $idx => $si) {
+                        $isLast = ($idx === $itemCount - 1);
+                        if ($isLast) {
+                            $lineCost = Decimal::max('0.00', Decimal::sub($payableAmount, $allocatedCost, 2), 2);
+                        } elseif ($mode === 'rate') {
+                            $lineCost = Decimal::mul($si->quantity, $unitBuyingPrice, 2);
+                        } else {
+                            $lineCost = Decimal::gt($grossSales, '0.00', 2)
+                                ? Decimal::div(Decimal::mul($si->line_total, $payableAmount, 4), $grossSales, 2)
+                                : Decimal::zero(2);
+                        }
+                        $allocatedCost = Decimal::add($allocatedCost, $lineCost, 2);
+                        $si->unit_cost = Decimal::gt($si->quantity, '0.000', 3)
+                            ? Decimal::div($lineCost, $si->quantity, 2)
+                            : $unitBuyingPrice;
+                        $si->line_cost = $lineCost;
+                        $si->save();
+                    }
+                }
+
+                $batch->update([
+                    'quantity_received' => $soldQty,
+                    'quantity_sold' => $soldQty,
+                    'buying_price' => $unitBuyingPrice,
+                    'settlement_status' => 'settled',
+                    'settlement_mode' => $mode,
+                    'commission_rate' => $commissionRate,
+                    'settled_gross_sales' => $grossSales,
+                    'settled_payable_amount' => $payableAmount,
+                    'settled_at' => $settledAt,
+                    'settled_by' => $userId,
+                    'settlement_notes' => $data['notes'] ?? null,
+                ]);
+
+                $receiving->total_cost = Decimal::add($receiving->total_cost ?? '0.00', $payableAmount, 2);
+                $receiving->balance_amount = Decimal::max('0.00', Decimal::sub($receiving->total_cost, $receiving->paid_amount ?? '0.00', 2), 2);
+                $receiving->save();
+
+                if (Decimal::gt($payableAmount, '0.00', 2)) {
+                    $calcDetail = $mode === 'rate'
+                        ? "{$soldQty} units @ Rs " . Decimal::format($unitBuyingPrice, 2)
+                        : "Gross Rs " . Decimal::format($grossSales, 2) . " less {$commissionRate}% commission";
+
+                    FarmerAccountEntry::create([
+                        'farmer_id' => $farmer->id,
+                        'entry_type' => 'receiving',
+                        'source_type' => StockReceivingItem::class,
+                        'source_id' => $batch->id,
+                        'debit' => Decimal::zero(2),
+                        'credit' => $payableAmount,
+                        'entry_date' => $settledAt->toDateString(),
+                        'description' => "Consignment Batch #{$batch->id} ({$batch->product->name}) settled: {$calcDetail}",
+                        'created_by' => $userId,
+                    ]);
+                }
+
+                if ($payNow && Decimal::gt($payAmount, '0.00', 2)) {
+                    app(FarmerPaymentService::class)->recordPayment([
+                        'farmer_id' => $farmer->id,
+                        'amount' => $payAmount,
+                        'method' => $payMethod,
+                        'is_advance' => false,
+                        'reference' => $payRef ?: "SETTLE-B{$batch->id}",
+                        'paid_at' => $settledAt,
+                        'notes' => "Settlement payout for Consignment Batch #{$batch->id} ({$batch->product->name})",
+                    ], $userId);
+
+                    $receiving->paid_amount = Decimal::add($receiving->paid_amount ?? '0.00', $payAmount, 2);
+                    $receiving->balance_amount = Decimal::max('0.00', Decimal::sub($receiving->total_cost, $receiving->paid_amount, 2), 2);
+                    $receiving->payment_method = $payMethod;
+                    $receiving->save();
+                }
+
+                AuditLog::create([
+                    'user_id' => $userId,
+                    'action' => 'stock.consignment_settled',
+                    'subject_type' => StockReceivingItem::class,
+                    'subject_id' => $batch->id,
+                    'description' => "Consignment Batch #{$batch->id} ({$farmer->name} - {$batch->product->name}) settled ({$mode}): Sold {$soldQty}, Gross Rs " . Decimal::format($grossSales, 2) . ", Payable Rs " . Decimal::format($payableAmount, 2) . ($payNow ? ", Paid Rs " . Decimal::format($payAmount, 2) : ''),
+                    'created_at' => now(),
+                ]);
+
+                return $batch->fresh(['farmer', 'product.unit', 'receiving', 'settledBy', 'saleItems.sale']);
+            }, 3);
+        };
+
+        return $needsCashLock
+            ? $treasury->withCashDateLock($settledAt->toDateString(), $runner)
+            : $runner();
+    }
+
     public function remaining(StockReceivingItem $batch): string
     {
+        if ($batch->isUnweighed()) {
+            return '0.000';
+        }
+
         $deductions = Decimal::sum([
             $batch->quantity_sold,
             $batch->quantity_damaged,

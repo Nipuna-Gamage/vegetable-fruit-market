@@ -14,6 +14,7 @@ class CreateReceiving extends Component
     public string $reference_no = '';
     public string $received_at = '';
     public string $notes = '';
+    public string $intake_mode = 'weighed';
     public string $purchase_type = 'credit';
     public string $payment_method = 'cash';
     public string $paid_amount = '0.00';
@@ -26,10 +27,24 @@ class CreateReceiving extends Component
         abort_unless(Auth::user()?->can('manage stock'), 403);
         $this->reference_no = 'GRN-' . now()->format('ymd-His');
         $this->received_at = now()->format('Y-m-d\TH:i');
-        if (in_array(request()->query('type'), ['credit', 'partial', 'paid'], true)) {
+        if (request()->query('mode') === 'unweighed') {
+            $this->intake_mode = 'unweighed';
+            $this->purchase_type = 'consignment';
+            $this->paid_amount = '0.00';
+        } elseif (in_array(request()->query('type'), ['credit', 'partial', 'paid'], true)) {
             $this->purchase_type = request()->query('type');
         }
         $this->addItemLine();
+    }
+
+    public function updatedIntakeMode(string $value): void
+    {
+        if ($value === 'unweighed') {
+            $this->purchase_type = 'consignment';
+            $this->paid_amount = '0.00';
+        } elseif ($this->purchase_type === 'consignment') {
+            $this->purchase_type = 'credit';
+        }
     }
 
     public function addItemLine(): void
@@ -55,6 +70,9 @@ class CreateReceiving extends Component
 
     public function getTotalCostProperty(): string
     {
+        if ($this->intake_mode === 'unweighed') {
+            return '0.00';
+        }
         $sum = Decimal::zero(2);
         foreach ($this->items as $i) {
             $qty = is_numeric($i['quantity_received'] ?? null) ? $i['quantity_received'] : '0';
@@ -66,6 +84,9 @@ class CreateReceiving extends Component
 
     public function getTotalRetailProperty(): string
     {
+        if ($this->intake_mode === 'unweighed') {
+            return '0.00';
+        }
         $sum = Decimal::zero(2);
         foreach ($this->items as $i) {
             $qty = is_numeric($i['quantity_received'] ?? null) ? $i['quantity_received'] : '0';
@@ -77,7 +98,7 @@ class CreateReceiving extends Component
 
     public function updatedPurchaseType(string $value): void
     {
-        if ($value === 'credit') {
+        if (in_array($value, ['credit', 'consignment'], true)) {
             $this->paid_amount = '0.00';
         } elseif ($value === 'paid') {
             $this->paid_amount = $this->totalCost;
@@ -86,7 +107,7 @@ class CreateReceiving extends Component
 
     public function getCreditBalanceProperty(): string
     {
-        if ($this->purchase_type === 'paid') {
+        if (in_array($this->purchase_type, ['paid', 'consignment'], true)) {
             return '0.00';
         }
         if ($this->purchase_type === 'credit') {
@@ -100,36 +121,56 @@ class CreateReceiving extends Component
     {
         abort_unless(Auth::user()?->can('manage stock'), 403);
 
-        $this->validate([
+        $rules = [
             'reference_no' => 'required|string|max:50|unique:stock_receivings,reference_no',
             'received_at' => 'required|date',
             'notes' => 'nullable|string|max:500',
-            'purchase_type' => 'required|in:credit,partial,paid',
-            'payment_method' => 'required|in:cash,bank,cheque',
-            'paid_amount' => 'required|numeric|min:0',
-            'payment_reference' => 'nullable|string|max:100',
+            'intake_mode' => 'required|in:weighed,unweighed',
             'items' => 'required|array|min:1',
             'items.*.farmer_id' => 'required|exists:farmers,id',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity_received' => 'required|numeric|min:0.001',
-            'items.*.buying_price' => 'required|numeric|min:0.01',
-            'items.*.selling_price' => 'required|numeric|min:0.01',
-        ]);
+        ];
+
+        if ($this->intake_mode === 'unweighed') {
+            $rules['items.*.selling_price'] = 'nullable|numeric|min:0';
+        } else {
+            $rules['purchase_type'] = 'required|in:credit,partial,paid';
+            $rules['payment_method'] = 'required|in:cash,bank,cheque';
+            $rules['paid_amount'] = 'required|numeric|min:0';
+            $rules['payment_reference'] = 'nullable|string|max:100';
+            $rules['items.*.quantity_received'] = 'required|numeric|min:0.001';
+            $rules['items.*.buying_price'] = 'required|numeric|min:0.01';
+            $rules['items.*.selling_price'] = 'required|numeric|min:0.01';
+        }
+
+        $this->validate($rules);
 
         try {
+            $itemsPayload = $this->intake_mode === 'unweighed'
+                ? collect($this->items)->map(fn ($line) => [
+                    'farmer_id' => $line['farmer_id'],
+                    'product_id' => $line['product_id'],
+                    'intake_mode' => 'unweighed',
+                    'selling_price' => is_numeric($line['selling_price'] ?? null) ? $line['selling_price'] : '0.00',
+                ])->all()
+                : $this->items;
+
             $grn = $stockService->receive([
                 'reference_no' => $this->reference_no,
                 'received_at' => $this->received_at,
                 'notes' => $this->notes,
-                'purchase_type' => $this->purchase_type,
+                'intake_mode' => $this->intake_mode,
+                'purchase_type' => $this->intake_mode === 'unweighed' ? 'consignment' : $this->purchase_type,
                 'payment_method' => $this->payment_method,
-                'paid_amount' => $this->purchase_type === 'paid' ? $this->totalCost : ($this->purchase_type === 'partial' ? $this->paid_amount : '0.00'),
+                'paid_amount' => $this->intake_mode === 'unweighed'
+                    ? '0.00'
+                    : ($this->purchase_type === 'paid' ? $this->totalCost : ($this->purchase_type === 'partial' ? $this->paid_amount : '0.00')),
                 'payment_reference' => $this->payment_reference ?: null,
-                'items' => $this->items,
+                'items' => $itemsPayload,
             ], Auth::id());
 
             session()->flash('success', "Goods Receiving Note {$grn->reference_no} recorded successfully with " . count($this->items) . " batches.");
-            return redirect()->route('stock.receivings');
+            return redirect()->route($this->intake_mode === 'unweighed' ? 'stock.consignments' : 'stock.receivings');
         } catch (\Exception $e) {
             $this->addError('items', $e->getMessage());
         }

@@ -105,7 +105,14 @@
                     @forelse($batches as $b)
                         <tr class="hover:bg-slate-50">
                             <td class="p-3 font-semibold text-slate-900">#{{ $b->id }}</td>
-                            <td class="p-3 font-medium text-slate-800">{{ $b->product->name }}</td>
+                            <td class="p-3 font-medium text-slate-800">
+                                {{ $b->product->name }}
+                                @if($b->isUnweighed())
+                                    <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $b->isOpenUnweighed() ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
+                                        {{ $b->isOpenUnweighed() ? 'නොමැන්න (Open)' : 'පියවූ Consignment' }}
+                                    </span>
+                                @endif
+                            </td>
                             <td class="p-3 text-right">{{ $b->quantity_received }} {{ $b->product->unit->symbol ?? '' }}</td>
                             <td class="p-3 text-right">{{ $b->quantity_sold }} {{ $b->product->unit->symbol ?? '' }}</td>
                             <td class="p-3 text-right text-rose-600">{{ (float)$b->quantity_damaged + (float)$b->quantity_returned }}</td>

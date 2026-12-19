@@ -4,7 +4,10 @@
             <h1 class="text-2xl font-bold text-slate-800">තොග ලබාගැනීම් ඉතිහාසය (GRN)</h1>
             <p class="text-sm text-slate-500">ගොවීන්ගෙන් ලබාගත් තොග සහ Batch වාර්තා</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('stock.consignments') }}" class="rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2.5 font-semibold text-amber-800 shadow-sm transition">
+                🧺 නොමැන්න තොග / පියවීම්
+            </a>
             <a href="{{ route('stock.adjustments') }}" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 font-semibold text-slate-700 shadow-sm transition">
                 තොග ගැලපීම් (හානි / ආපසු)
             </a>
@@ -25,6 +28,7 @@
                class="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
         <select wire:model.live="purchaseType" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
             <option value="all">සියලුම GRN (All)</option>
+            <option value="consignment">මුලින් නොමැන්න (Consignment)</option>
             <option value="credit">ණයට ගත් (On Credit)</option>
             <option value="partial">අර්ධ ගෙවූ (Partial)</option>
             <option value="paid">සම්පූර්ණ ගෙවූ (Paid)</option>
@@ -67,6 +71,8 @@
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800">මුදල් ගෙවූ</span>
                                 @elseif($pType === 'partial')
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">අර්ධ ගෙවූ</span>
+                                @elseif($pType === 'consignment')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-800">මුලින් නොමැන්න</span>
                                 @else
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">ණයට ගත්</span>
                                 @endif
@@ -130,10 +136,10 @@
                                     <td class="p-2 font-mono font-semibold">#{{ $item->id }}</td>
                                     <td class="p-2 font-medium">{{ $item->farmer->name }}</td>
                                     <td class="p-2">{{ $item->product->name }}</td>
-                                    <td class="p-2 text-right">{{ $item->quantity_received }} {{ $item->product->unit->symbol }}</td>
+                                    <td class="p-2 text-right">{{ $item->isOpenUnweighed() ? 'නොමැන්න' : ($item->quantity_received . ' ' . ($item->product->unit->symbol ?? '')) }}</td>
                                     <td class="p-2 text-right text-slate-500">{{ $item->quantity_sold }}</td>
-                                    <td class="p-2 text-right font-bold text-emerald-700">{{ $item->remaining_quantity }}</td>
-                                    <td class="p-2 text-right">Rs {{ number_format((float)$item->buying_price, 2) }}</td>
+                                    <td class="p-2 text-right font-bold text-emerald-700">{{ $item->isOpenUnweighed() ? 'විකිණෙමින් පවතී' : $item->remaining_quantity }}</td>
+                                    <td class="p-2 text-right">{{ $item->isOpenUnweighed() ? 'පසුව ගණනය' : ('Rs ' . number_format((float)$item->buying_price, 2)) }}</td>
                                     <td class="p-2 text-right font-semibold">Rs {{ number_format((float)$item->selling_price, 2) }}</td>
                                 </tr>
                             @endforeach

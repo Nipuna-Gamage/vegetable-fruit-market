@@ -13,12 +13,21 @@ class StockReceivingItem extends Model
         'stock_receiving_id',
         'farmer_id',
         'product_id',
+        'intake_mode',
         'quantity_received',
         'quantity_sold',
         'quantity_damaged',
         'quantity_returned',
         'buying_price',
         'selling_price',
+        'settlement_status',
+        'settlement_mode',
+        'commission_rate',
+        'settled_gross_sales',
+        'settled_payable_amount',
+        'settled_at',
+        'settled_by',
+        'settlement_notes',
     ];
 
     protected function casts(): array
@@ -30,6 +39,10 @@ class StockReceivingItem extends Model
             'quantity_returned' => 'decimal:3',
             'buying_price' => 'decimal:2',
             'selling_price' => 'decimal:2',
+            'commission_rate' => 'decimal:2',
+            'settled_gross_sales' => 'decimal:2',
+            'settled_payable_amount' => 'decimal:2',
+            'settled_at' => 'datetime',
         ];
     }
 
@@ -48,6 +61,11 @@ class StockReceivingItem extends Model
         return $this->belongsTo(Product::class);
     }
 
+    public function settledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'settled_by');
+    }
+
     public function saleItems(): HasMany
     {
         return $this->hasMany(SaleItem::class);
@@ -58,8 +76,27 @@ class StockReceivingItem extends Model
         return $this->hasMany(StockAdjustment::class);
     }
 
+    public function isUnweighed(): bool
+    {
+        return $this->intake_mode === 'unweighed';
+    }
+
+    public function isOpenUnweighed(): bool
+    {
+        return $this->isUnweighed() && $this->settlement_status === 'open';
+    }
+
+    public function isAvailableForPos(): bool
+    {
+        return $this->isOpenUnweighed() || Decimal::gt($this->remaining_quantity, '0.000', 3);
+    }
+
     public function getRemainingQuantityAttribute(): string
     {
+        if ($this->isUnweighed()) {
+            return '0.000';
+        }
+
         $deductions = Decimal::sum([
             $this->quantity_sold,
             $this->quantity_damaged,

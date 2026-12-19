@@ -91,6 +91,15 @@ class SalesService
                     throw ValidationException::withMessages(['items' => "Selected batch #{$batchId} was not found."]);
                 }
 
+                if ($batch->isUnweighed()) {
+                    if ($batch->settlement_status !== 'open') {
+                        throw ValidationException::withMessages([
+                            'items' => "Unweighed batch #{$batch->id} ({$batch->product->name} - {$batch->farmer->name}) is already settled and closed.",
+                        ]);
+                    }
+                    continue;
+                }
+
                 $remaining = $batch->remaining_quantity;
                 if (Decimal::gt($totalQty, $remaining, 3)) {
                     throw ValidationException::withMessages([
@@ -114,8 +123,8 @@ class SalesService
                     throw ValidationException::withMessages(['items' => 'Selling price must be greater than zero.']);
                 }
 
-                // Server-side price enforcement against the selected batch selling price
-                if (!Decimal::eq($price, $batchPrice, 2) && !$canOverridePrice) {
+                // Server-side price enforcement against the selected batch selling price (unweighed consignment batches are editable at POS)
+                if (!$batch->isUnweighed() && !Decimal::eq($price, $batchPrice, 2) && !$canOverridePrice) {
                     throw ValidationException::withMessages([
                         'items' => "Selling price for batch #{$batch->id} must match batch price (Rs {$batchPrice}). Price override requires manager authorization.",
                     ]);
@@ -293,11 +302,20 @@ class SalesService
             // Lock all impacted batches in ascending order before restoring stock
             $batchIds = $sale->items->pluck('stock_receiving_item_id')->unique()->sort()->values()->all();
             $batches = StockReceivingItem::query()
+                ->with(['product', 'farmer'])
                 ->whereIn('id', $batchIds)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            foreach ($batches as $batch) {
+                if ($batch->intake_mode === 'unweighed' && $batch->settlement_status === 'settled') {
+                    throw ValidationException::withMessages([
+                        'sale' => "Cannot void {$sale->invoice_no} because unweighed vendor batch #{$batch->id} ({$batch->product->name} - {$batch->farmer->name}) has already been settled.",
+                    ]);
+                }
+            }
 
             foreach ($sale->items as $item) {
                 $batch = $batches->get($item->stock_receiving_item_id);

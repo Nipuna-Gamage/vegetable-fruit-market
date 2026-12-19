@@ -87,6 +87,11 @@
                     <span>📦</span> තොග ලබාගැනීම් (GRN)
                 </a>
 
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.consignments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('stock.consignments') }}">
+                    <span>🧺</span> නොමැන්න තොග / පියවීම්
+                </a>
+
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.adjustments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('stock.adjustments') }}">
                     <span>⚠️</span> තොග ගැලපීම්

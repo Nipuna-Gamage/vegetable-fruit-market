@@ -50,9 +50,15 @@ class CreateSale extends Component
         abort_unless(Auth::user()?->can('manage pos'), 403);
 
         $batch = StockReceivingItem::with(['product.unit', 'farmer'])->findOrFail($batchId);
-        $available = $batch->remaining_quantity;
+        $isUnweighed = $batch->isUnweighed();
 
-        if (!Decimal::gt($available, '0.000', 3)) {
+        if ($isUnweighed && $batch->settlement_status !== 'open') {
+            $this->addError('cart', "Unweighed batch #{$batch->id} is already settled.");
+            return;
+        }
+
+        $available = $batch->remaining_quantity;
+        if (!$isUnweighed && !Decimal::gt($available, '0.000', 3)) {
             $this->addError('cart', "Batch #{$batch->id} is out of stock.");
             return;
         }
@@ -61,7 +67,7 @@ class CreateSale extends Component
         if (isset($this->cart[$key])) {
             $currentQty = Decimal::qty($this->cart[$key]['quantity']);
             $nextQty = Decimal::add($currentQty, '1.000', 3);
-            if (Decimal::lte($nextQty, $available, 3)) {
+            if ($isUnweighed || Decimal::lte($nextQty, $available, 3)) {
                 $this->cart[$key]['quantity'] = $nextQty;
             } else {
                 $this->addError('cart', "Cannot add more. Available in batch #{$batch->id} is {$available}.");
@@ -72,8 +78,9 @@ class CreateSale extends Component
                 'product' => $batch->product->name,
                 'unit' => $batch->product->unit->symbol ?? '',
                 'farmer' => $batch->farmer->name,
-                'available' => $available,
-                'quantity' => Decimal::lte('1.000', $available, 3) ? '1.000' : $available,
+                'is_unweighed' => $isUnweighed,
+                'available' => $isUnweighed ? null : $available,
+                'quantity' => $isUnweighed ? '1.000' : (Decimal::lte('1.000', $available, 3) ? '1.000' : $available),
                 'unit_price' => Decimal::money($batch->selling_price),
             ];
         }
@@ -181,14 +188,29 @@ class CreateSale extends Component
         foreach ($this->cart as $line) {
             $batch = StockReceivingItem::find($line['batch_id']);
             $qtyDec = Decimal::qty($line['quantity']);
-            if (!$batch || !Decimal::gt($qtyDec, '0.000', 3) || Decimal::gt($qtyDec, $batch->remaining_quantity, 3)) {
+            if (!$batch || !Decimal::gt($qtyDec, '0.000', 3)) {
+                $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) invalid quantity.");
+                return;
+            }
+
+            if ($batch->isUnweighed()) {
+                if ($batch->settlement_status !== 'open') {
+                    $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) is already settled and closed.");
+                    return;
+                }
+            } elseif (Decimal::gt($qtyDec, $batch->remaining_quantity, 3)) {
                 $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) does not have {$qtyDec} available.");
                 return;
             }
 
-            $effectivePrice = $canOverridePrice
+            $effectivePrice = ($batch->isUnweighed() || $canOverridePrice)
                 ? Decimal::money($line['unit_price'])
                 : Decimal::money($batch->selling_price);
+
+            if (!Decimal::gt($effectivePrice, '0.00', 2)) {
+                $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) සඳහා වලංගු විකුණුම් මිලක් ඇතුළත් කරන්න.");
+                return;
+            }
 
             $serverSubtotal = Decimal::add($serverSubtotal, Decimal::mul($qtyDec, $effectivePrice, 2), 2);
             $items[] = [
