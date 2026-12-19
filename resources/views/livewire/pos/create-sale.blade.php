@@ -120,12 +120,35 @@
         <!-- Summary & Checkout Controls -->
         <div class="border-t border-slate-200 pt-3 space-y-2.5">
             <div>
-                <label class="block text-xs text-slate-600 mb-1">ගැනුම්කරු {{ $paymentMethod === 'credit' || \App\Support\Decimal::gt($this->creditDue, '0.00', 2) ? '(ණයට දීම සඳහා අත්‍යවශ්‍යයි *)' : '(විකල්ප / Optional)' }}</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs text-slate-600">ගැනුම්කරු {{ $paymentMethod === 'credit' || \App\Support\Decimal::gt($this->creditDue, '0.00', 2) ? '(ණයට දීම සඳහා අත්‍යවශ්‍යයි *)' : '(විකල්ප / Optional)' }}</label>
+                    @can('manage customers')
+                        <button type="button" wire:click="openQuickCustomerModal"
+                                class="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded px-2 py-0.5 transition">
+                            + එක් කරන්න
+                        </button>
+                    @endcan
+                </div>
+                @php
+                    $wholesaleCustomers = $customers->where('customer_type', 'wholesale');
+                    $retailCustomers = $customers->where('customer_type', '!=', 'wholesale');
+                @endphp
                 <select wire:model.live="customerId" class="w-full rounded border border-slate-300 p-1.5 text-sm focus:border-emerald-500 focus:outline-none">
                     <option value="">සාමාන්‍ය පාරිභෝගිකයා (Walk-in)</option>
-                    @foreach($customers as $c)
-                        <option value="{{ $c->id }}">{{ $c->name }}{{ $c->phone ? ' (' . $c->phone . ')' : '' }}</option>
-                    @endforeach
+                    @if($wholesaleCustomers->isNotEmpty())
+                        <optgroup label="තොග ගන්න අය (Wholesale Buyers)">
+                            @foreach($wholesaleCustomers as $c)
+                                <option value="{{ $c->id }}">[තොග] {{ $c->name }}{{ $c->phone ? ' (' . $c->phone . ')' : '' }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
+                    @if($retailCustomers->isNotEmpty())
+                        <optgroup label="සිල්ලර ගැනුම්කරුවන් (Retail)">
+                            @foreach($retailCustomers as $c)
+                                <option value="{{ $c->id }}">{{ $c->name }}{{ $c->phone ? ' (' . $c->phone . ')' : '' }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endif
                 </select>
                 @if($this->selectedCustomer)
                     @php
@@ -226,6 +249,57 @@
                         නව බිල්පතක්
                     </button>
                 </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Quick Add Customer (Wholesale / Retail) Modal -->
+    @if($showQuickCustomerModal)
+        <div class="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+                <div class="flex justify-between items-start border-b pb-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">නව ගැනුම්කරුවෙකු එක් කරන්න</h2>
+                        <p class="text-xs text-slate-500">තොග ගන්න අය හෝ සිල්ලර ගැනුම්කරුවන් ඉක්මනින් ලියාපදිංචි කරන්න</p>
+                    </div>
+                    <button type="button" wire:click="closeQuickCustomerModal" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+                <form wire:submit.prevent="saveQuickCustomer" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">වර්ගය (Buyer Type) *</label>
+                        <select wire:model="newCustomerType" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                            <option value="wholesale">තොග ගන්න අය (Wholesale Buyer)</option>
+                            <option value="retail">සිල්ලර ගැනුම්කරු (Retail Buyer)</option>
+                        </select>
+                        @error('newCustomerType') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">නම / ව්‍යාපාර නාමය *</label>
+                        <input type="text" wire:model="newCustomerName" placeholder="උදා: කමල් තොග වෙළඳසැල" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                        @error('newCustomerName') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">දුරකථන</label>
+                            <input type="text" wire:model="newCustomerPhone" placeholder="077..." class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">ණය සීමාව (Rs, 0 = අසීමිත)</label>
+                            <input type="number" step="0.01" min="0" wire:model="newCustomerCreditLimit" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
+                            @error('newCustomerCreditLimit') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">ලිපිනය</label>
+                        <input type="text" wire:model="newCustomerAddress" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                    </div>
+                    <div class="flex justify-end gap-2 pt-3 border-t">
+                        <button type="button" wire:click="closeQuickCustomerModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
+                        <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                            සුරකින්න සහ තෝරන්න
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     @endif

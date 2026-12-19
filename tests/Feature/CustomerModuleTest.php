@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Customers\CustomerList;
+use App\Livewire\Pos\CreateSale;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Farmer;
@@ -70,6 +71,7 @@ class CustomerModuleTest extends TestCase
         Livewire::test(CustomerList::class)
             ->call('openCreateModal')
             ->set('name', 'Lanka SuperMart')
+            ->set('customer_type', 'wholesale')
             ->set('phone', '0779988776')
             ->set('credit_limit', '10000.00')
             ->call('save')
@@ -77,10 +79,44 @@ class CustomerModuleTest extends TestCase
 
         $this->assertDatabaseHas('customers', [
             'name' => 'Lanka SuperMart',
+            'customer_type' => 'wholesale',
             'credit_limit' => 10000.00,
         ]);
 
-        $this->get('/customers')->assertStatus(200)->assertSee('Lanka SuperMart');
+        $this->get('/customers')->assertStatus(200)->assertSee('Lanka SuperMart')->assertSee('Wholesale');
+    }
+
+    public function test_can_quick_add_wholesale_buyer_directly_inside_pos(): void
+    {
+        $this->actingAs($this->manager);
+
+        $component = Livewire::test(CreateSale::class)
+            ->call('addBatch', $this->batch->id)
+            ->call('openQuickCustomerModal')
+            ->assertSet('newCustomerType', 'wholesale')
+            ->set('newCustomerName', 'Matara Wholesale Trader')
+            ->set('newCustomerPhone', '0712223344')
+            ->set('newCustomerCreditLimit', '15000.00')
+            ->call('saveQuickCustomer')
+            ->assertHasNoErrors()
+            ->assertSet('showQuickCustomerModal', false)
+            ->assertSee('[තොග] Matara Wholesale Trader');
+
+        $added = Customer::where('name', 'Matara Wholesale Trader')->firstOrFail();
+        $this->assertSame('wholesale', $added->customer_type);
+        $component->assertSet('customerId', $added->id);
+
+        // Cart stays preserved and checkout completes for newly added wholesale buyer
+        $component->set('paymentMethod', 'credit')
+            ->set('paidAmount', '0.00')
+            ->call('checkout')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sales', [
+            'customer_id' => $added->id,
+            'total' => 200.00,
+            'balance_amount' => 200.00,
+        ]);
     }
 
     public function test_credit_sale_and_repayment_and_credit_limit_enforcement(): void

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Pos;
 
+use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
@@ -9,6 +10,7 @@ use App\Models\StockReceivingItem;
 use App\Services\SalesService;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class CreateSale extends Component
@@ -26,6 +28,13 @@ class CreateSale extends Component
     public string $lastTenderedAmount = '0.00';
     public string $lastChangeAmount = '0.00';
     public bool $showReceiptModal = false;
+
+    public bool $showQuickCustomerModal = false;
+    public string $newCustomerName = '';
+    public string $newCustomerType = 'wholesale';
+    public string $newCustomerPhone = '';
+    public string $newCustomerAddress = '';
+    public string $newCustomerCreditLimit = '0.00';
 
     public function mount(): void
     {
@@ -224,6 +233,59 @@ class CreateSale extends Component
         } catch (\Exception $e) {
             $this->addError('cart', $e->getMessage());
         }
+    }
+
+    public function openQuickCustomerModal(): void
+    {
+        abort_unless(Auth::user()?->can('manage customers'), 403);
+        $this->reset(['newCustomerName', 'newCustomerPhone', 'newCustomerAddress']);
+        $this->newCustomerType = 'wholesale';
+        $this->newCustomerCreditLimit = '0.00';
+        $this->resetValidation(['newCustomerName', 'newCustomerType', 'newCustomerPhone', 'newCustomerAddress', 'newCustomerCreditLimit']);
+        $this->showQuickCustomerModal = true;
+    }
+
+    public function closeQuickCustomerModal(): void
+    {
+        $this->showQuickCustomerModal = false;
+    }
+
+    public function saveQuickCustomer(): void
+    {
+        abort_unless(Auth::user()?->can('manage customers'), 403);
+
+        $validated = $this->validate([
+            'newCustomerName' => 'required|string|min:2|max:150',
+            'newCustomerType' => 'required|in:wholesale,retail',
+            'newCustomerPhone' => 'nullable|string|max:30',
+            'newCustomerAddress' => 'nullable|string|max:300',
+            'newCustomerCreditLimit' => 'required|numeric|min:0',
+        ]);
+
+        $customer = DB::transaction(function () use ($validated) {
+            $cust = Customer::create([
+                'name' => trim($validated['newCustomerName']),
+                'customer_type' => $validated['newCustomerType'],
+                'phone' => $validated['newCustomerPhone'] ?: null,
+                'address' => $validated['newCustomerAddress'] ?: null,
+                'credit_limit' => Decimal::money($validated['newCustomerCreditLimit']),
+                'is_active' => true,
+            ]);
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'action' => 'customer.created',
+                'subject_type' => Customer::class,
+                'subject_id' => $cust->id,
+                'description' => "Customer {$cust->name} ({$cust->customer_type}) quick-added from POS",
+                'created_at' => now(),
+            ]);
+
+            return $cust;
+        });
+
+        $this->customerId = $customer->id;
+        $this->showQuickCustomerModal = false;
     }
 
     public function render()

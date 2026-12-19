@@ -16,10 +16,12 @@ class CustomerList extends Component
 
     public string $search = '';
     public string $status = 'all';
+    public string $typeFilter = 'all';
 
     public bool $showModal = false;
     public ?int $editingCustomerId = null;
     public string $name = '';
+    public string $customer_type = 'wholesale';
     public string $phone = '';
     public string $address = '';
     public string $nic_or_br = '';
@@ -36,6 +38,7 @@ class CustomerList extends Component
     {
         return [
             'name' => 'required|string|min:2|max:150',
+            'customer_type' => 'required|in:wholesale,retail',
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string|max:300',
             'nic_or_br' => 'nullable|string|max:50',
@@ -49,6 +52,7 @@ class CustomerList extends Component
     {
         abort_unless(Auth::user()?->can('manage customers'), 403);
         $this->reset(['editingCustomerId', 'name', 'phone', 'address', 'nic_or_br', 'notes']);
+        $this->customer_type = 'wholesale';
         $this->credit_limit = '0.00';
         $this->is_active = true;
         $this->showModal = true;
@@ -60,6 +64,7 @@ class CustomerList extends Component
         $customer = Customer::findOrFail($id);
         $this->editingCustomerId = $customer->id;
         $this->name = $customer->name;
+        $this->customer_type = $customer->customer_type ?? 'retail';
         $this->phone = $customer->phone ?? '';
         $this->address = $customer->address ?? '';
         $this->nic_or_br = $customer->nic_or_br ?? '';
@@ -73,6 +78,7 @@ class CustomerList extends Component
     {
         $this->showModal = false;
         $this->reset(['editingCustomerId', 'name', 'phone', 'address', 'nic_or_br', 'notes']);
+        $this->customer_type = 'wholesale';
         $this->credit_limit = '0.00';
     }
 
@@ -126,6 +132,10 @@ class CustomerList extends Component
             $query->where('is_active', true);
         } elseif ($this->status === 'inactive') {
             $query->where('is_active', false);
+        }
+
+        if (in_array($this->typeFilter, ['wholesale', 'retail'], true)) {
+            $query->where('customer_type', $this->typeFilter);
         }
 
         $customers = $query->paginate(12);
