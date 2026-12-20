@@ -1,75 +1,142 @@
 # Vegetable & Fruit Market Management System
 
-A full-featured Laravel 12 + Livewire 3 + MySQL market management system for wholesale and retail vegetable & fruit operations, featuring Sinhala-first operational UI, batch-level inventory tracking, credit payables/receivables, treasury registers, reporting exports, RBAC security, and backup/restore management.
+A production-ready **Laravel 12 + Livewire 3 + Tailwind CSS v4 + MySQL/MariaDB** management platform built for Sri Lankan wholesale and retail vegetable & fruit markets. Designed with a Sinhala-first operational UI, strict batch-level stock control, open-weight consignment vendor settlements, credit management, treasury registers, automated backups, and hardened commercial security.
 
-## Core Business & Accounting Rules
-- **Batch-Aware Inventory**: Each Goods Receiving Note (`GRN`) creates tracked batches (`stock_receiving_items`). Cashiers explicitly select the batch and farmer during POS checkout (no blind stock auto-allocation).
-- **Stock Formula**: `remaining = quantity_received - quantity_sold - quantity_damaged - quantity_returned` (`StockReceivingItem`).
-- **Transaction & Lock Safety**: All stock, checkout, void, payment, expense, and treasury operations execute inside `DB::transaction()` with deterministic `lockForUpdate()` row locks to prevent overselling, overpayments, and race conditions.
-- **Exact Decimal Arithmetic**: Monetary values and quantities use string-backed `bcmath` calculations via `App\Support\Decimal` instead of floating-point math.
-- **Server-Side Price Protection**: POS checkout validates item prices on the server against each batch's `selling_price`; overrides require the `override pos price` permission.
-- **Payment Channel Consistency**: Monetary movements use tracked channels (`cash`, `bank`, `card`, `cheque`), routed directly to Cash Book (`cash_transactions`) or Bank Register (`bank_transactions`). Credit sales (`credit`) require a registered customer and enforce customer credit limits.
-- **Audit-Safe Sale Voids & Payment Reconciliation**: Sales are never hard-deleted. Voiding restores batch stock, reverses checkout `SalePayment` records, reverses any subsequent allocated `CustomerPayment` slices via `customer_payment_allocations`, posts corresponding Cash/Bank outflows, reconciles customer balances cleanly, and records audit logs.
-- **Closed-Date Cash Protection & Concurrency Safety**: Once a date is closed in `daily_cash_closings`, new `cash` movements (POS checkouts, void refunds, farmer/customer payments, GRN cash purchases, cash expenses, and manual cash entries) are blocked for that closed date while historical records remain immutable. `TreasuryService::withCashDateLock()` wraps `closeDay()` and all cash-mutating workflows in a per-date MySQL/MariaDB session advisory lock (`GET_LOCK`/`RELEASE_LOCK`) alongside indexed `lockForUpdate()` queries so concurrent connections cannot slip a cash transaction into a closing date or cause lost updates.
+---
 
-## Implemented Modules
-- **Authentication & RBAC** (`/login`, `/users`): Rate-limited login (5-attempt brute-force lockout + audit logging), Spatie Laravel Permission with 20 granular permissions across `admin`, `manager`, and `cashier` roles, minimum 8-character password policy, and protection against self/last-admin demotion.
-- **Dashboard** (`/`): Live daily sales, estimated gross profit (with pending unweighed consignment notice), expenses, customer receivables (`ලැබිය යුතු ණය`), farmer payables (`ගෙවිය යුතු ණය`), open consignments overview, and low-stock batch alerts.
-- **Batch-Aware POS & Thermal Receipts** (`/pos`): Search-dropdown batch selection (`F12` checkout shortcut), walk-in or wholesale/retail customer checkout (`cash`, `card`, `bank`, `cheque`, `credit` with optional down-payment channel), quick-add wholesale/retail buyers, credit limit checks, editable store header settings (`/settings/receipt`), and printable thermal receipts.
-- **Sales History & Voiding** (`/sales`): Date/status/payment filters, invoice details, payment/reversal history, and authorized void workflow.
-- **Inventory, GRN & Open-Weight Consignments** (`/stock/receivings`, `/stock/receivings/create`, `/stock/consignments`, `/stock/adjustments`, `/products`, `/categories-units`): Standard weighed multi-batch GRN (`credit`, `partial`, `paid`) with quick-add vendor support, plus Open-Weight / Unweighed Consignment intake where items are linked per sale in POS and settled afterward by unit rate or market commission % with printable vendor settlement slips.
-- **Farmers & Payables** (`/farmers`, `/farmers/{farmer}`, `/farmer-payments`): Farmer accounts ledger, overpayment guard, and permission-gated advance payments (`allow farmer advance`).
-- **Customers / Buyers & Receivables** (`/customers`, `/customers/{customer}`): Buyer credit limits, invoice ledger tracking, targeted or FIFO credit payment collection.
-- **Credit Book Hub** (`/credits`): Unified management view for **Credit Sales (Receivables)** and **Credit Purchases (Payables)** with one-click payment collection and settlement modals.
-- **Expenses** (`/expenses`): Categorized operational expenses synced with Cash Book / Bank Register.
-- **Treasury & Cash Control** (`/cash-book`, `/cash-closing`, `/bank-register`): Cash Book inflows/outflows and bank deposits, Daily Cash Closing with expected vs counted cash variance calculation, and Bank/Card/Cheque clearing register (`pending`, `cleared`, `bounced`).
-- **Reports & Exports** (`/reports`, `/reports/export/pdf`, `/reports/export/excel`): Sales, Inventory Valuation, Farmer Settlements, Cash Book, P&L, and Audit Log tabs with PDF (`barryvdh/laravel-dompdf`) and native OOXML `.xlsx` (`App\Support\XlsxBuilder`) exports.
-- **Database Backup & Restore** (`/backups`): `.sql` backup generation (`mysqldump` / PDO fallback), private storage outside `public/` (`storage/app/backups`), upload integrity verification, automatic pre-restore safety snapshot before executing restores, failure recovery guidance, and audit logging.
+## Core Capabilities
 
-## Requirements
-- PHP 8.2+ (with `bcmath`, `pdo_mysql`, `zip`, `xml`, `xmlwriter`, `dom`, `mbstring`)
-- Composer 2
-- MySQL 8+ or MariaDB 10.4+
-- Node.js 20+ and npm
+### 1. Inventory, Batch GRN & Open-Weight Consignments
+- **Standard Weighed GRN (`/stock/receivings/create`)**: Multi-batch stock receiving per farmer/product with explicit buying/selling prices and `credit`, `partial`, or `paid` purchase settlement modes (`total_cost`, `paid_amount`, `balance_amount`).
+- **Open-Weight / Unweighed Consignments (`/stock/receivings/create?mode=unweighed`, `/stock/consignments`)**:
+  - Record incoming stock by vendor and product without weighing upfront.
+  - Items remain available in POS (`open` status), linking every sale directly to the vendor's batch with flexible POS pricing.
+  - Close & settle batches after selling using either **per-unit buying rate (`buying_price × sold_qty`)** or **market commission % (`gross_sales − commission%`)**, with optional immediate vendor payout, automatic COGS backfill, and printable **Vendor Settlement Slips**.
+- **Stock Adjustments (`/stock/adjustments`)**: Record damaged spoilage or farmer returns synced to batch balances and farmer ledgers (`remaining = received − sold − damaged − returned`).
+- **Product Catalog (`/products`, `/categories-units`)**: Products, SKUs, categories, measurement units (`kg`, `g`, `pcs`, `bunch`), and live stock/consignment indicators.
 
-## Local Setup & Verification
-1. Configure `.env` (copy from `.env.example` if starting fresh) with your MySQL credentials (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
-2. Install PHP dependencies:
+### 2. Batch-Aware POS & Custom Thermal Receipts (`/pos`, `/sales`, `/settings/receipt`)
+- Fast product/SKU dropdown search (`F12` checkout shortcut) with explicit batch & farmer selection.
+- Walk-in, wholesale, and retail buyer checkout with `+ එක් කරන්න` quick buyer registration directly from POS.
+- Payment channels: `Cash`, `Card`, `Bank`, `Cheque`, and `Credit Sale` (with optional partial down-payment and credit-limit enforcement).
+- Server-side price validation against batch selling price (overrides restricted to `override pos price`, except open unweighed consignments which support live POS pricing).
+- Customizable store header/footer details via `/settings/receipt` (stored in `receipt_settings` with read-only software credit line) and printable thermal receipts (`80mm`).
+- Audit-safe sale voiding (`/sales`): restores stock batches, reverses checkout `SalePayment` entries and allocated subsequent `CustomerPayment` slices, posts treasury outflows, and logs every action.
+
+### 3. Farmers, Customers & Credit Book (`/farmers`, `/customers`, `/credits`)
+- **Farmers & Vendor Ledgers (`/farmers`, `/farmers/{farmer}`, `/farmer-payments`)**: Track supply credits, payouts, overpayment protection, permission-gated advance payments (`allow farmer advance`), and consignment slip reprints.
+- **Wholesale & Retail Customers (`/customers`, `/customers/{customer}`)**: Buyer types (`wholesale` / `retail`), credit limits, invoice balances, and FIFO or targeted invoice payment allocation (`customer_payment_allocations`).
+- **Unified Credit Book Hub (`/credits`)**: Manage **Customer Receivables (`ණයට දුන්`)** and **Farmer Payables (`ණයට ගත්`)** in one view.
+
+### 4. Treasury, Cash Control & Expenses (`/cash-book`, `/cash-closing`, `/bank-register`, `/expenses`)
+- **Cash Book (`/cash-book`) & Bank Register (`/bank-register`)**: Automated double-entry style cash and bank/card/cheque tracking across POS sales, void refunds, farmer/customer payments, GRN purchases, deposits, and cheque clearing (`pending`, `cleared`, `bounced`).
+- **Daily Cash Closing (`/cash-closing`)**: Expected vs counted cash variance tracking with per-date MySQL/MariaDB advisory locking (`GET_LOCK`/`RELEASE_LOCK`) and row locks preventing race conditions or backdated entries on closed dates.
+
+### 5. Reports, Exports & Backups (`/reports`, `/backups`, `/users`)
+- **Financial & Operational Reports (`/reports`)**: Sales & Revenue, Inventory Valuation, Farmer Settlements, Profit & Loss (`P&L`), and Audit Trail filtering.
+- **PDF & Native Excel Exports**: Landscape PDF exports (`barryvdh/laravel-dompdf`) and native `.xlsx` workbooks (`App\Support\XlsxBuilder`) with spreadsheet formula-injection neutralization.
+- **Database Backup & Restore (`/backups`)**: Private `.sql` snapshots stored outside `public/` (`storage/app/backups`), upload SQL integrity validation, automatic `pre-restore` safety backups, credential-redacted error reporting, and audit logs.
+- **User & Role Management (`/users`)**: Spatie RBAC across `admin`, `manager`, and `cashier` (20 permissions).
+
+---
+
+## Security Hardening
+- **No Hardcoded Credentials**: Login pages and seeders contain zero hardcoded weak passwords. Initial admin setup generates a random temporary password if `INITIAL_ADMIN_PASSWORD` is omitted, or uses `php artisan market:create-admin`.
+- **Login Rate Limiting**: Throttles brute-force attempts after 5 failures per email/IP (`auth.lockout` audit event) and regenerates session + CSRF tokens upon authentication.
+- **Security Headers (`SecurityHeaders` Middleware)**: Sets `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Content-Security-Policy: frame-ancestors 'self';`, and conditional `Strict-Transport-Security`.
+- **Financial & Arithmetic Integrity**: `bcmath` decimal math (`App\Support\Decimal`), pessimistic row locking (`lockForUpdate()`), self/last-admin demotion guards, and minimum 8-character passwords.
+
+---
+
+## System Requirements
+- **PHP**: 8.2+ (`bcmath`, `pdo_mysql`, `zip`, `xml`, `xmlwriter`, `dom`, `mbstring`)
+- **Composer**: 2.x
+- **Database**: MySQL 8.0+ or MariaDB 10.4+
+- **Node.js & npm**: Node 20+ (for building Tailwind CSS / Vite assets)
+
+---
+
+## Installation & Production Setup
+
+1. **Extract & Enter Project Directory**
    ```bash
-   composer install
+   cd vegetable-fruit-market
    ```
-3. Generate application key (if not set):
+
+2. **Install Backend Dependencies**
+   - For production deployments:
+     ```bash
+     composer install --no-dev --optimize-autoloader
+     ```
+   - For development / running automated tests:
+     ```bash
+     composer install
+     ```
+
+3. **Configure Environment (`.env`)**
    ```bash
+   cp .env.example .env
    php artisan key:generate
    ```
-4. Run database migrations and seed core roles, permissions, reference units, and a one-time generated initial admin (or supply `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` in `.env`, or run `php artisan market:create-admin`):
+   Update `.env` with your database credentials (`DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), timezone (`APP_TIMEZONE=Asia/Colombo`), and production flags:
+   ```dotenv
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://your-domain.com
+   SEED_DEMO_DATA=false
+   # Set to true when serving over HTTPS:
+   SESSION_SECURE_COOKIE=true
+   ```
+
+4. **Run Migrations & Core Reference Seeder**
    ```bash
-   php artisan migrate
-   php artisan db:seed
+   php artisan migrate --force
+   php artisan db:seed --force
+   ```
+
+5. **Create Your Administrator Account**
+   ```bash
    php artisan market:create-admin
    ```
-5. Install and build frontend assets:
+   *(Supports `--name=`, `--email=`, `--password=` options; minimum 10 characters or auto-generated strong password.)*
+
+6. **Build Frontend Assets**
    ```bash
-   npm install
+   npm ci
    npm run build
    ```
-6. Start the local server:
+
+7. **Optimize Caches (Production)**
+   ```bash
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+
+8. **Local Development Server**
    ```bash
    php artisan serve
    ```
-7. Run the automated PHPUnit suite (configured in `phpunit.xml` against the separate test database `vegetable_fruit_market_test`):
-   ```bash
-   php artisan test
-   ```
 
-## Verified Quality & Security Checks
-- **Automated Test Suite (`php artisan test`)**: **77 passed, 0 failed, 0 skipped (592 assertions)** covering decimal math, stock calculations, POS batch integrity & price enforcement, open-weight consignments & settlement slips, customer credit allocations & multi-invoice sale void reconciliation, payment method validation, closed-date cash protection, financial reports/exports, HTTP security headers, login throttling, formula-injection neutralization, SQL backup validation, and RBAC.
-- **Real Concurrent Transaction Verification (`DailyCashClosingConcurrencyTest`)**: Verified on an isolated MariaDB 10.11.16 test database (`vegetable_fruit_market_concurrency_test`) using concurrent OS child PHP processes — confirms `closeDay()` blocks concurrent post-close cash sales and captures in-flight cash transactions prior to closing.
-- **Backup & Restore Verification (`DatabaseBackupTest`)**: Verified on an isolated MariaDB test database (`vegetable_fruit_market_restore_sandbox`) covering tables, data rows, secondary indexes, foreign keys, `AFTER INSERT` triggers, stored procedures, upload SQL integrity checks, automatic `pre-restore` safety snapshots, credential-sanitized failure errors, and recovery instructions.
+---
 
-## Known Limitations & Production Security Notes
-- **PDF Sinhala Glyph Rendering**: Report PDFs ([report-pdf.blade.php](resources/views/exports/report-pdf.blade.php)) use English tabular labels rendered with Dompdf's bundled `DejaVu Sans` font (no bundled Sinhala TTF); `.xlsx` exports retain full UTF-8 including Sinhala text.
-- **No `ext-gd` Requirement**: Native OOXML `.xlsx` generation (`App\Support\XlsxBuilder` using `ZipArchive` & `XMLWriter`) is used instead of `phpoffice/phpspreadsheet`.
-- **Same-Date Cross-Transaction DDL on Restore**: SQL restore drops and recreates tables cleanly on target MySQL/MariaDB databases; automated testing validates full-schema restore on a separate sandbox database rather than executing `DROP TABLE` inside `RefreshDatabase`'s active transaction.
-- **No Hardcoded Passwords**: No default or demo passwords are hardcoded in source views or seeders. During fresh deployment, provision administrators with `php artisan market:create-admin` or `.env` variables (`INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD`), and keep `APP_DEBUG=false` and `SEED_DEMO_DATA=false` in production (set `SESSION_SECURE_COOKIE=true` when serving over HTTPS).
+## Automated Verification & Test Suite
 
+The automated PHPUnit test suite targets the isolated test database configured in `phpunit.xml` (`vegetable_fruit_market_test`) and never modifies your production database:
+
+```bash
+php artisan test
+```
+
+- **Latest Verified Result**: **77 passed, 0 failed, 0 skipped (592 assertions)**
+  - Financial reconciliation across POS, GRN, payments, expenses, treasury registers, and reports
+  - Open-weight consignment intake, POS billing, commission/rate payout settlement, and printable slips
+  - Multi-process concurrent MariaDB daily cash closing lock tests (`DailyCashClosingConcurrencyTest`)
+  - Isolated database backup & full-schema restore validation (`DatabaseBackupTest`)
+  - Security headers, login throttling, RBAC, XLSX formula-injection defense, and SQL upload validation (`SecurityHardeningTest`)
+
+---
+
+## Notes & Known Limitations
+- **PDF Font Support**: Report PDFs ([report-pdf.blade.php](resources/views/exports/report-pdf.blade.php)) render English tabular labels via Dompdf's bundled `DejaVu Sans` font; `.xlsx` report exports and thermal browser print views (`80mm`) preserve full Sinhala Unicode text.
+- **Database Restore Scope**: `.sql` backup/restore targets MySQL/MariaDB connections; uploaded `.sql` files are validated to block cross-database, privilege, `DEFINER=`, and filesystem statements (`INTO OUTFILE`, `LOAD_FILE`).
