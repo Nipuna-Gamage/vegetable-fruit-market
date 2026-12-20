@@ -1,15 +1,18 @@
 VEGETABLE & FRUIT MARKET MANAGEMENT SYSTEM — PROJECT STATUS
 
-Status: VERIFIED (59/59 PHPUnit Tests Passing, 395 Assertions)
+Status: VERIFIED (77/77 PHPUnit Tests Passing, 592 Assertions)
 Stack: Laravel 12.74 + Livewire 3 + Tailwind CSS v4 + Spatie Permission + MySQL/MariaDB 10.11
 
 Implemented Modules & Security Hardening:
-1. Authentication & Authorization
-   - Session login/logout and Spatie RBAC (`admin`, `manager`, `cashier`, 19 permissions).
+1. Authentication, Authorization & Commercial Hardening
+   - Rate-limited login (`RateLimiter` 5-attempt lockout + `auth.lockout` / `auth.login` audit logging) and Spatie RBAC (`admin`, `manager`, `cashier`, 20 permissions).
+   - No hardcoded passwords or exposed demo credentials on login or in `DatabaseSeeder` (`php artisan market:create-admin` CLI provisioning + random temporary password generation when `INITIAL_ADMIN_PASSWORD` is unset).
+   - Global `SecurityHeaders` middleware (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`), minimum 8-char password enforcement, self/last-admin demotion protection, and production-safe `.env.example` defaults (`APP_DEBUG=false`).
    - Permission middleware on web/export routes and authorization checks in every Livewire component, controller, and backend service.
 
-2. Inventory, GRN & Farmers
-   - Batch-level goods receiving (`StockService::receive`) with `credit`, `partial`, and `paid` purchase settlement modes.
+2. Inventory, GRN, Consignments & Farmers
+   - Batch-level goods receiving (`StockService::receive`) with `credit`, `partial`, and `paid` purchase settlement modes plus quick-add vendor support.
+   - Open-Weight / Unweighed Consignment workflow (`intake_mode = 'unweighed'`) allowing intake by vendor + product, POS selling with flexible pricing and per-sale vendor attribution, post-sale vendor settlement (`rate` or `commission` % modes) via `/stock/consignments`, immediate or ledger payout, COGS backfill, and printable Vendor Settlement Slips.
    - Stock adjustments (`damage` / `return`) with `lockForUpdate()` batch locking and farmer ledger synchronization.
    - Farmer accounts ledger & payout protection preventing overpayments unless `is_advance=true` with `allow farmer advance` permission.
 
@@ -34,10 +37,11 @@ Implemented Modules & Security Hardening:
    - Full-schema restore verified on an isolated MariaDB database (`vegetable_fruit_market_restore_sandbox`) covering tables, rows, indexes, foreign keys, `AFTER INSERT` triggers, and stored procedures (`DatabaseBackupTest`).
 
 Verified Test Results (`php artisan test`):
-- Total: 59 passed, 0 failed, 0 skipped (395 assertions)
-- Real concurrent MariaDB test: PASSED (15 assertions)
-- Isolated backup & restore test (tables, data, indexes, FK, triggers, procedures): PASSED (43 assertions)
-- End-to-end financial reconciliation test: PASSED (37 assertions)
+- Total: 77 passed, 0 failed, 0 skipped (592 assertions)
+- Security hardening tests (headers, rate limit, no hardcoded passwords, XLSX formula defense, SQL upload safety): PASSED
+- Real concurrent MariaDB test: PASSED
+- Isolated backup & restore test (tables, data, indexes, FK, triggers, procedures): PASSED
+- End-to-end financial reconciliation test: PASSED
 
 Distributable Source Package Hygiene:
 - `.env`, `vendor/`, `node_modules/`, `.git/`, runtime `storage/` backups/dumps/uploads/logs/views/testing artifacts, `bootstrap/cache/*.php`, `.phpunit.result.cache`, and archives are excluded from the clean source ZIP while required `.gitignore` files are preserved.

@@ -10,7 +10,7 @@
             <label class="block text-sm font-medium text-slate-300 mb-1">විද්‍යුත් තැපෑල (Email)</label>
             <input type="email" wire:model="email" autofocus
                    class="w-full rounded-lg bg-slate-900 border border-slate-700 px-4 py-2.5 text-white placeholder-slate-500 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
-                   placeholder="admin@market.com">
+                   placeholder="email@example.com">
             @error('email') <p class="mt-1 text-sm text-red-400">{{ $message }}</p> @enderror
         </div>
 
@@ -35,13 +35,4 @@
             <span wire:loading>ඇතුළු වෙමින්...</span>
         </button>
     </form>
-
-    <div class="mt-6 border-t border-slate-700 pt-4 text-xs text-slate-400">
-        <p class="font-semibold text-slate-300 mb-1">පරීක්ෂණ ගිණුම් (Demo):</p>
-        <div class="space-y-1">
-            <p>👑 Admin: <code class="text-emerald-400">admin@market.com</code> / <code class="text-emerald-400">password</code></p>
-            <p>👔 Manager: <code class="text-emerald-400">manager@market.com</code> / <code class="text-emerald-400">password</code></p>
-            <p>💳 Cashier: <code class="text-emerald-400">cashier@market.com</code> / <code class="text-emerald-400">password</code></p>
-        </div>
-    </div>
 </div>

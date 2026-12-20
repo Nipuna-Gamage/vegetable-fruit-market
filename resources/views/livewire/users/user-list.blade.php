@@ -90,6 +90,7 @@
                             <option value="manager">Manager (තොග, ගෙවීම් සහ වාර්තා)</option>
                             <option value="admin">Admin (සම්පූර්ණ පද්ධති පාලනය)</option>
                         </select>
+                        @error('role') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t">
                         <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>

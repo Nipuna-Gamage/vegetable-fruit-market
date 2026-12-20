@@ -189,9 +189,10 @@ class DatabaseBackupService
 
         $hasDataOrSchema = false;
         foreach ($statements as $stmt) {
-            if (preg_match('/^\s*(CREATE\s+DATABASE|DROP\s+DATABASE|USE\s+|GRANT\s+|REVOKE\s+|CREATE\s+USER|ALTER\s+USER|DROP\s+USER)/i', $stmt)) {
+            if (preg_match('/^\s*(CREATE\s+DATABASE|DROP\s+DATABASE|USE\s+|GRANT\s+|REVOKE\s+|CREATE\s+USER|ALTER\s+USER|DROP\s+USER|LOAD\s+DATA|SET\s+GLOBAL|SET\s+PERSIST|INSTALL\s+PLUGIN|UNINSTALL\s+PLUGIN|SHUTDOWN)/i', $stmt)
+                || preg_match('/\b(INTO\s+OUTFILE|INTO\s+DUMPFILE|LOAD_FILE\s*\(|DEFINER\s*=)/i', $stmt)) {
                 throw ValidationException::withMessages([
-                    $errorKey => 'Backup integrity check rejected disallowed server/privilege SQL statement.',
+                    $errorKey => 'Backup integrity check rejected disallowed server/privilege/filesystem SQL statement.',
                 ]);
             }
             if (preg_match('/^\s*(CREATE\s+TABLE|INSERT\s+INTO)/i', $stmt)) {
@@ -600,13 +601,15 @@ class DatabaseBackupService
         }
 
         try {
-            $cmd = sprintf(
-                '"%s" --defaults-extra-file="%s" --single-transaction --routines --triggers --result-file="%s" "%s"',
+            $cmd = [
                 $binary,
-                $cnfPath,
-                $outputPath,
-                $cfg['database']
-            );
+                "--defaults-extra-file={$cnfPath}",
+                '--single-transaction',
+                '--routines',
+                '--triggers',
+                "--result-file={$outputPath}",
+                (string) $cfg['database'],
+            ];
 
             $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
             $proc = @proc_open($cmd, $descriptors, $pipes);
@@ -645,12 +648,11 @@ class DatabaseBackupService
         }
 
         try {
-            $cmd = sprintf(
-                '"%s" --defaults-extra-file="%s" "%s"',
+            $cmd = [
                 $binary,
-                $cnfPath,
-                $cfg['database']
-            );
+                "--defaults-extra-file={$cnfPath}",
+                (string) $cfg['database'],
+            ];
 
             $descriptors = [
                 0 => ['file', $inputPath, 'r'],

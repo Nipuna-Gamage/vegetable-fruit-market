@@ -123,4 +123,9 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'initial_admin_name' => env('INITIAL_ADMIN_NAME', 'System Admin'),
+    'initial_admin_email' => env('INITIAL_ADMIN_EMAIL', 'admin@example.com'),
+    'initial_admin_password' => env('INITIAL_ADMIN_PASSWORD'),
+    'seed_demo_data' => (bool) env('SEED_DEMO_DATA', false),
+
 ];

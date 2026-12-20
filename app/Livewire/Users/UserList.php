@@ -7,6 +7,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Spatie\Permission\Models\Role;
@@ -62,15 +64,35 @@ class UserList extends Component
         $this->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email,' . ($this->editingUserId ?? 'NULL'),
-            'password' => $this->editingUserId ? 'nullable|min:6' : 'required|min:6',
+            'password' => $this->editingUserId
+                ? ['nullable', 'string', Password::min(8)]
+                : ['required', 'string', Password::min(8)],
             'role' => 'required|in:admin,manager,cashier',
         ]);
 
-        $msg = DB::transaction(function () {
+        $normalizedEmail = Str::lower(trim($this->email));
+
+        if ($this->editingUserId) {
+            if ($this->editingUserId === Auth::id() && $this->role !== 'admin') {
+                $this->addError('role', 'ඔබගේම Admin තනතුර ඉවත් කළ නොහැක.');
+                return;
+            }
+
+            $targetUser = User::findOrFail($this->editingUserId);
+            if ($targetUser->hasRole('admin') && $this->role !== 'admin') {
+                $otherAdminCount = User::role('admin')->where('id', '!=', $targetUser->id)->count();
+                if ($otherAdminCount === 0) {
+                    $this->addError('role', 'පද්ධතියේ අවසාන Admin ගිණුමේ තනතුර වෙනස් කළ නොහැක.');
+                    return;
+                }
+            }
+        }
+
+        $msg = DB::transaction(function () use ($normalizedEmail) {
             if ($this->editingUserId) {
                 $user = User::query()->lockForUpdate()->findOrFail($this->editingUserId);
-                $user->name = $this->name;
-                $user->email = $this->email;
+                $user->name = trim($this->name);
+                $user->email = $normalizedEmail;
                 if ($this->password) {
                     $user->password = Hash::make($this->password);
                 }
@@ -81,8 +103,8 @@ class UserList extends Component
                 $msg = 'User updated successfully.';
             } else {
                 $user = User::create([
-                    'name' => $this->name,
-                    'email' => $this->email,
+                    'name' => trim($this->name),
+                    'email' => $normalizedEmail,
                     'password' => Hash::make($this->password),
                 ]);
                 $user->syncRoles([$this->role]);

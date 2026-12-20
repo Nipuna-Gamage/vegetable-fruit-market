@@ -252,6 +252,11 @@ class XlsxBuilder
 
     protected function writeStringCell(XMLWriter $xml, string $ref, string $value, int $styleIndex = 0): void
     {
+        // Neutralize spreadsheet formula injection payloads in text cells
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            $value = "'" . $value;
+        }
+
         $xml->startElement('c');
         $xml->writeAttribute('r', $ref);
         $xml->writeAttribute('t', 'inlineStr');
