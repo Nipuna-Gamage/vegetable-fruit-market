@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source "../../vendor/livewire/livewire/src/Features/SupportPagination/views/*.blade.php";
+@source "../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php";
 
 html {
     font-size: 19px;
