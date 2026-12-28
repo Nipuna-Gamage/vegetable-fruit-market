@@ -164,20 +164,24 @@ class PosLivewireTest extends TestCase
 
         Livewire::test(CreateSale::class)
             ->assertDontSee('Fruit Grower Sunil')
-            ->assertDontSee('Papaya')
+            ->assertSee('Papaya')
+            ->assertSee('තොග ඇත')
             ->set('search', 'Papaya')
             ->assertSee('Papaya')
             ->assertDontSee('Fruit Grower Sunil')
             ->call('selectProduct', $this->batch->product_id)
+            ->assertDispatched('pos-focus-farmer')
             ->assertSet('search', '')
             ->assertSee('Fruit Grower Sunil')
             ->assertSee('50.000 kg')
             ->assertSee('160.00')
             ->call('selectFarmer', $this->batch->farmer_id)
+            ->assertDispatched('pos-focus-qty')
             ->assertSet('selectedBatchId', $this->batch->id)
             ->set('entryQuantity', '3')
             ->assertSet('entryLineTotal', '480.00')
             ->call('addEntryToCart')
+            ->assertDispatched('pos-focus-search')
             ->assertSet('selectedProductId', null)
             ->assertSet('selectedFarmerId', null)
             ->assertSet('cart.' . $this->batch->id . '.quantity', '3.000')
@@ -293,5 +297,99 @@ class PosLivewireTest extends TestCase
         $this->assertSame('100.000', $amalBatch1->fresh()->remaining_quantity);
         $this->assertSame('26.000', $amalBatch2->fresh()->remaining_quantity);
         $this->assertSame('70.000', $nimalBatch->fresh()->remaining_quantity);
+    }
+
+    public function test_smart_fast_pos_categories_recent_farmer_filter_quick_qty_cash_change_and_shortcuts(): void
+    {
+        $unit = Unit::where('symbol', 'kg')->firstOrFail();
+        $catVeg = Category::create(['name' => 'Vegetables', 'is_active' => true]);
+        $cabbage = Product::create(['name' => 'Cabbage', 'sku' => 'VEG-CAB', 'category_id' => $catVeg->id, 'unit_id' => $unit->id, 'is_active' => true]);
+        $emptyProd = Product::create(['name' => 'OutOfStockLeek', 'sku' => 'VEG-OOL', 'category_id' => $catVeg->id, 'unit_id' => $unit->id, 'is_active' => true]);
+
+        $farmerOne = Farmer::create(['name' => 'Sunil Rathnayake', 'is_active' => true]);
+        $farmerTwo = Farmer::create(['name' => 'Bandara Silva', 'is_active' => true]);
+
+        $grn = StockReceiving::create([
+            'reference_no' => 'GRN-FAST-01',
+            'received_at' => now(),
+            'created_by' => $this->manager->id,
+        ]);
+
+        $cabBatch1 = $grn->items()->create([
+            'farmer_id' => $farmerOne->id,
+            'product_id' => $cabbage->id,
+            'quantity_received' => '8.000',
+            'buying_price' => '120.00',
+            'selling_price' => '150.00',
+        ]);
+        $cabBatch2 = $grn->items()->create([
+            'farmer_id' => $farmerTwo->id,
+            'product_id' => $cabbage->id,
+            'quantity_received' => '25.000',
+            'buying_price' => '130.00',
+            'selling_price' => '160.00',
+        ]);
+
+        $this->actingAs($this->user);
+
+        $component = Livewire::test(CreateSale::class)
+            // Verify keyboard shortcut controller and availability badges exist
+            ->assertSee('id="pos-product-search"', false)
+            ->assertSee('id="pos-checkout-btn"', false)
+            ->assertSee('F2')
+            ->assertSee('F3')
+            ->assertSee('F4')
+            ->assertSee('F8')
+            ->assertSee('F12')
+            ->assertSee('තොග නැත')
+            // Filter by Vegetables category -> shows Cabbage, hides Fruits Papaya
+            ->call('selectCategory', $catVeg->id)
+            ->assertSee('Cabbage')
+            ->assertSee('OutOfStockLeek')
+            ->assertDontSee('Papaya')
+            ->call('selectCategory', null)
+            ->assertSee('Papaya')
+            // Select Cabbage -> records in recentProductIds
+            ->call('selectProduct', $cabbage->id)
+            ->assertSet('recentProductIds', [$cabbage->id])
+            // Filter farmers in Center Section
+            ->set('farmerSearch', 'Sunil')
+            ->assertSee('Sunil Rathnayake')
+            ->assertDontSee('Bandara Silva')
+            ->set('farmerSearch', '')
+            ->assertSee('Bandara Silva')
+            // Oversell immediate quantity feedback
+            ->call('selectFarmer', $farmerOne->id)
+            ->set('entryQuantity', '15.000')
+            ->assertHasErrors(['entryQuantity'])
+            // Quick preset quantity (5.000 * 150.00 = 750.00) and add to cart
+            ->call('setQuickQuantity', '5.000')
+            ->assertHasNoErrors('entryQuantity')
+            ->assertSet('entryLineTotal', '750.00')
+            ->call('addEntryToCart')
+            ->assertHasNoErrors()
+            // Recent quick chip visible after returning to Step 1
+            ->assertSee('ඉක්මන් / මෑත භාණ්ඩ')
+            // Add second item from farmerTwo ($cabBatch2) and edit/remove
+            ->call('selectProduct', $cabbage->id)
+            ->call('selectFarmer', $farmerTwo->id)
+            ->call('setQuickQuantity', '2.000')
+            ->call('addEntryToCart')
+            ->assertSet('subtotal', '1070.00')
+            // Remove second item, edit qty on first to 4.000 (600.00), apply discount 50 -> 550.00
+            ->call('removeBatch', (string) $cabBatch2->id)
+            ->set('cart.' . $cabBatch1->id . '.quantity', '4.000')
+            ->set('discount', '50.00')
+            ->assertSet('total', '550.00')
+            // Quick cash 1000 -> change 450.00
+            ->call('setQuickCash', '1000')
+            ->assertSet('changeAmount', '450.00')
+            ->call('checkout')
+            ->assertHasNoErrors()
+            ->assertSet('lastChangeAmount', '450.00')
+            ->assertSet('showReceiptModal', true);
+
+        $this->assertSame('4.000', $cabBatch1->fresh()->remaining_quantity);
+        $this->assertSame('25.000', $cabBatch2->fresh()->remaining_quantity);
     }
 }

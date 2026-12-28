@@ -3,9 +3,11 @@
 namespace App\Livewire\Pos;
 
 use App\Models\AuditLog;
+use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\StockReceivingItem;
 use App\Services\SalesService;
 use App\Support\Decimal;
@@ -16,11 +18,15 @@ use Livewire\Component;
 class CreateSale extends Component
 {
     public string $search = '';
+    public ?int $selectedCategoryId = null;
+    public string $farmerSearch = '';
     public ?int $selectedProductId = null;
     public ?int $selectedFarmerId = null;
     public ?int $selectedBatchId = null;
     public string $entryQuantity = '1.000';
     public string $entryUnitPrice = '0.00';
+    /** @var array<int, int> */
+    public array $recentProductIds = [];
 
     public array $cart = [];
     public ?int $customerId = null;
@@ -45,6 +51,7 @@ class CreateSale extends Component
     public function mount(): void
     {
         abort_unless(Auth::user()?->can('manage pos'), 403, 'Unauthorized to access POS.');
+        $this->recentProductIds = array_values(array_map('intval', (array) session('pos_recent_product_ids', [])));
         if (request()->query('mode') === 'credit') {
             $this->paymentMethod = 'credit';
             $this->paidAmount = '0.00';
@@ -98,6 +105,13 @@ class CreateSale extends Component
     public function clearSearch(): void
     {
         $this->search = '';
+        $this->dispatch('pos-focus-search');
+    }
+
+    public function selectCategory(?int $categoryId): void
+    {
+        abort_unless(Auth::user()?->can('manage pos'), 403);
+        $this->selectedCategoryId = $this->selectedCategoryId === $categoryId ? null : $categoryId;
     }
 
     public function selectProduct(int $productId): void
@@ -108,16 +122,28 @@ class CreateSale extends Component
         $this->selectedProductId = $product->id;
         $this->selectedFarmerId = null;
         $this->selectedBatchId = null;
+        $this->farmerSearch = '';
         $this->entryQuantity = '1.000';
         $this->entryUnitPrice = '0.00';
         $this->search = '';
+
+        $recent = array_values(array_filter(
+            $this->recentProductIds,
+            fn ($id) => (int) $id !== $product->id
+        ));
+        array_unshift($recent, $product->id);
+        $this->recentProductIds = array_slice($recent, 0, 6);
+        session(['pos_recent_product_ids' => $this->recentProductIds]);
+
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
+        $this->dispatch('pos-focus-farmer');
     }
 
     public function clearSelectedProduct(): void
     {
         abort_unless(Auth::user()?->can('manage pos'), 403);
         $this->resetSelection();
+        $this->dispatch('pos-focus-search');
     }
 
     public function selectFarmer(int $farmerId): void
@@ -146,6 +172,7 @@ class CreateSale extends Component
         $this->selectedFarmerId = $farmerId;
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
         $this->selectBatch($batches->first()->id);
+        $this->dispatch('pos-focus-qty');
     }
 
     public function clearSelectedFarmer(): void
@@ -156,6 +183,7 @@ class CreateSale extends Component
         $this->entryQuantity = '1.000';
         $this->entryUnitPrice = '0.00';
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
+        $this->dispatch('pos-focus-farmer');
     }
 
     public function selectBatch(int $batchId): void
@@ -180,6 +208,47 @@ class CreateSale extends Component
             ? '1.000'
             : (Decimal::lte('1.000', $batch->remaining_quantity, 3) ? '1.000' : $batch->remaining_quantity);
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
+        $this->dispatch('pos-focus-qty');
+    }
+
+    public function setQuickQuantity(string $qty): void
+    {
+        abort_unless(Auth::user()?->can('manage pos'), 403);
+        $this->entryQuantity = Decimal::qty($qty);
+        $this->updatedEntryQuantity();
+        $this->dispatch('pos-focus-qty');
+    }
+
+    public function updatedEntryQuantity(): void
+    {
+        $this->resetErrorBag('entryQuantity');
+        if (!$this->selectedBatchId) {
+            return;
+        }
+
+        $qty = is_numeric($this->entryQuantity) ? Decimal::qty($this->entryQuantity) : '0.000';
+        if (!Decimal::gt($qty, '0.000', 3)) {
+            return;
+        }
+
+        $batch = StockReceivingItem::find($this->selectedBatchId);
+        if (!$batch || $batch->isUnweighed()) {
+            return;
+        }
+
+        $existingQty = isset($this->cart[(string) $batch->id])
+            ? Decimal::qty($this->cart[(string) $batch->id]['quantity'])
+            : '0.000';
+        $available = $batch->remaining_quantity;
+        if (Decimal::gt(Decimal::add($existingQty, $qty, 3), $available, 3)) {
+            $this->addError('entryQuantity', "පවතින තොගය ({$available}) ඉක්මවයි.");
+        }
+    }
+
+    public function setQuickCash(string $amount): void
+    {
+        abort_unless(Auth::user()?->can('manage pos'), 403);
+        $this->paidAmount = $amount === 'exact' ? $this->total : Decimal::money($amount);
     }
 
     public function addEntryToCart(): void
@@ -255,6 +324,8 @@ class CreateSale extends Component
 
         $this->updatePaidAmount();
         $this->resetSelection();
+        session()->flash('cart_added', "{$batch->product->name} ({$qty} {$batch->product->unit?->symbol}) බිල්පතට එක් කෙරිණි.");
+        $this->dispatch('pos-focus-search');
     }
 
     public function getEntryLineTotalProperty(): string
@@ -273,6 +344,7 @@ class CreateSale extends Component
         $this->selectedProductId = null;
         $this->selectedFarmerId = null;
         $this->selectedBatchId = null;
+        $this->farmerSearch = '';
         $this->entryQuantity = '1.000';
         $this->entryUnitPrice = '0.00';
         $this->search = '';
@@ -515,15 +587,73 @@ class CreateSale extends Component
     public function render()
     {
         $term = trim($this->search);
-        $products = $term !== ''
+        $categories = Category::where('is_active', true)->orderBy('name')->get();
+
+        // Main product catalog query (NO farmer names loaded here for clean separation & fast SQL)
+        $products = Product::query()
+            ->where('is_active', true)
+            ->when($term !== '', fn ($sub) => $sub->where(fn ($q) => $q->where('name', 'like', '%' . $term . '%')->orWhere('sku', 'like', '%' . $term . '%')))
+            ->when($this->selectedCategoryId, fn ($q) => $q->where('category_id', $this->selectedCategoryId))
+            ->with(['unit', 'category'])
+            ->orderBy('name')
+            ->limit(40)
+            ->get();
+
+        // Quick-access recent & frequent products (only when not filtering by search text)
+        $frequentProductIds = SaleItem::query()
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.status', 'completed')
+            ->select('sale_items.product_id', DB::raw('COUNT(*) as freq'))
+            ->groupBy('sale_items.product_id')
+            ->orderByDesc('freq')
+            ->limit(6)
+            ->pluck('sale_items.product_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $quickProductIds = array_slice(
+            array_values(array_unique(array_merge($this->recentProductIds, $frequentProductIds))),
+            0,
+            6
+        );
+
+        $quickProducts = !empty($quickProductIds)
             ? Product::query()
+                ->whereIn('id', $quickProductIds)
                 ->where('is_active', true)
-                ->where(fn ($sub) => $sub->where('name', 'like', '%' . $term . '%')->orWhere('sku', 'like', '%' . $term . '%'))
-                ->with(['unit', 'category'])
-                ->orderBy('name')
-                ->limit(15)
+                ->with('unit')
                 ->get()
+                ->sortBy(fn ($p) => array_search($p->id, $quickProductIds, true))
+                ->values()
             : collect();
+
+        // Single aggregate availability query across visible + quick products (zero N+1)
+        $allCatalogIds = $products->pluck('id')->merge($quickProducts->pluck('id'))->unique()->values()->all();
+        $productAvailability = [];
+        if (!empty($allCatalogIds)) {
+            $aggRows = StockReceivingItem::query()
+                ->whereIn('product_id', $allCatalogIds)
+                ->selectRaw("
+                    product_id,
+                    SUM(CASE WHEN intake_mode != 'unweighed' THEN GREATEST(0, quantity_received - quantity_sold - quantity_damaged - quantity_returned) ELSE 0 END) as weighed_qty,
+                    SUM(CASE WHEN intake_mode = 'unweighed' AND settlement_status = 'open' THEN 1 ELSE 0 END) as open_unweighed_count,
+                    SUM(CASE WHEN intake_mode != 'unweighed' AND (quantity_received - quantity_sold - quantity_damaged - quantity_returned) > 0 THEN 1 ELSE 0 END) as active_weighed_count
+                ")
+                ->groupBy('product_id')
+                ->get();
+
+            foreach ($aggRows as $row) {
+                $weighedQty = Decimal::qty($row->weighed_qty ?? '0');
+                $openUnweighed = (int) ($row->open_unweighed_count ?? 0);
+                $activeWeighed = (int) ($row->active_weighed_count ?? 0);
+                $productAvailability[(int) $row->product_id] = [
+                    'has_stock' => Decimal::gt($weighedQty, '0.000', 3) || $openUnweighed > 0,
+                    'weighed_qty' => $weighedQty,
+                    'open_unweighed' => $openUnweighed,
+                    'batch_count' => $activeWeighed + $openUnweighed,
+                ];
+            }
+        }
 
         $selectedProduct = $this->selectedProductId
             ? Product::with('unit')->find($this->selectedProductId)
@@ -534,6 +664,7 @@ class CreateSale extends Component
         $selectedBatch = null;
 
         if ($selectedProduct) {
+            $farmerTerm = trim($this->farmerSearch);
             $productBatches = StockReceivingItem::query()
                 ->with(['farmer', 'product.unit', 'receiving'])
                 ->where('product_id', $selectedProduct->id)
@@ -573,12 +704,18 @@ class CreateSale extends Component
                         'max_price' => $maxPrice,
                     ];
                 })
+                ->when($farmerTerm !== '', fn ($c) => $c->filter(fn ($opt) => str_contains(mb_strtolower($opt['farmer']->name), mb_strtolower($farmerTerm))))
                 ->sortBy(fn ($opt) => $opt['farmer']->name)
                 ->values();
 
             if ($this->selectedFarmerId) {
                 $farmerOption = $farmerOptions->first(fn ($opt) => (int) $opt['farmer']->id === (int) $this->selectedFarmerId);
-                $selectedFarmerBatches = $farmerOption ? $farmerOption['batches'] : collect();
+                if (!$farmerOption && $farmerTerm !== '') {
+                    // Keep selected farmer batch accessible even if farmer search filter changes
+                    $selectedFarmerBatches = $productBatches->where('farmer_id', $this->selectedFarmerId)->values();
+                } else {
+                    $selectedFarmerBatches = $farmerOption ? $farmerOption['batches'] : collect();
+                }
                 if ($this->selectedBatchId) {
                     $selectedBatch = $selectedFarmerBatches->firstWhere('id', $this->selectedBatchId);
                 }
@@ -588,7 +725,10 @@ class CreateSale extends Component
         $customers = Customer::where('is_active', true)->orderBy('name')->get();
 
         return view('livewire.pos.create-sale', compact(
+            'categories',
             'products',
+            'quickProducts',
+            'productAvailability',
             'selectedProduct',
             'farmerOptions',
             'selectedFarmerBatches',
