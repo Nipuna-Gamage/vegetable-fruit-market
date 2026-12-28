@@ -66,6 +66,10 @@
                    href="{{ route('pos') }}">
                     <span>💳</span> බිල්පත් / POS
                 </a>
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('pos.unweighed') ? 'bg-amber-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                   href="{{ route('pos.unweighed') }}">
+                    <span>🧺</span> නොමැන්න භාණ්ඩ POS
+                </a>
                 @endcan
 
                 @canany(['manage pos', 'void sales'])
@@ -89,7 +93,7 @@
 
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.consignments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('stock.consignments') }}">
-                    <span>🧺</span> නොමැන්න තොග / පියවීම්
+                    <span>📋</span> නොමැන්න විකුණුම් / පියවීම්
                 </a>
 
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.adjustments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
@@ -128,7 +132,7 @@
                 @can('manage farmers')
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('farmers.index') || request()->routeIs('farmers.show') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('farmers.index') }}">
-                    <span>🧑‍🌾</span> ගොවීන් සහ ගිණුම්
+                    <span>🧑‍🌾</span> සැපයුම්කරුවන් / ගොවීන්
                 </a>
                 @endcan
 

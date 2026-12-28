@@ -51,6 +51,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:manage pos')
         ->name('pos');
 
+    Route::get('/pos/unweighed', CreateSale::class)
+        ->middleware('permission:manage pos')
+        ->name('pos.unweighed');
+
     Route::get('/sales', SalesList::class)
         ->middleware('permission:manage pos|void sales')
         ->name('sales.index');

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Credit\CreditManagement;
 use App\Livewire\Dashboard;
 use App\Livewire\Farmers\FarmerLedger;
+use App\Livewire\Farmers\FarmerList;
 use App\Livewire\Farmers\FarmerPayments;
 use App\Livewire\Pos\CreateSale;
 use App\Livewire\Products\ProductList;
@@ -18,6 +19,8 @@ use App\Models\DailyCashClosing;
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
 use App\Models\Product;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\StockReceiving;
 use App\Models\StockReceivingItem;
 use App\Models\Unit;
@@ -39,6 +42,8 @@ class UnweighedConsignmentTest extends TestCase
     protected User $cashier;
     protected Farmer $vendor;
     protected Product $product;
+    protected Category $category;
+    protected Unit $unit;
 
     protected function setUp(): void
     {
@@ -69,11 +74,12 @@ class UnweighedConsignmentTest extends TestCase
         ]);
         $this->cashier->assignRole($cashierRole);
 
-        $unit = Unit::create(['name' => 'Kilogram', 'symbol' => 'kg', 'precision' => 3, 'is_active' => true]);
-        $cat = Category::create(['name' => 'Vegetables', 'is_active' => true]);
+        $this->unit = Unit::create(['name' => 'Kilogram', 'symbol' => 'kg', 'precision' => 3, 'is_active' => true]);
+        $this->category = Category::create(['name' => 'Vegetables', 'is_active' => true]);
 
         $this->vendor = Farmer::create([
             'name' => 'Vendor Nimal Perera',
+            'supplier_type' => 'trader',
             'phone' => '0771122334',
             'is_active' => true,
         ]);
@@ -81,91 +87,244 @@ class UnweighedConsignmentTest extends TestCase
         $this->product = Product::create([
             'name' => 'Leeks',
             'sku' => 'VEG-LEEK',
-            'category_id' => $cat->id,
-            'unit_id' => $unit->id,
+            'category_id' => $this->category->id,
+            'unit_id' => $this->unit->id,
             'is_active' => true,
         ]);
     }
 
-    public function test_unweighed_intake_records_vendor_and_product_without_weighing_or_crediting_upfront(): void
+    public function test_supplier_management_registers_suppliers_products_and_supports_filtering_and_deactivation(): void
     {
+        $carrot = Product::create(['name' => 'Carrot', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
+        $beans = Product::create(['name' => 'Beans', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
+        $potato = Product::create(['name' => 'Potato', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
+
         $this->actingAs($this->admin);
 
-        Livewire::test(CreateReceiving::class)
-            ->set('intake_mode', 'unweighed')
-            ->set('reference_no', 'CON-261219-01')
-            ->set('items', [[
-                'farmer_id' => $this->vendor->id,
-                'product_id' => $this->product->id,
-                'selling_price' => '250.00',
-            ]])
-            ->call('saveReceiving')
-            ->assertHasNoErrors()
-            ->assertRedirect(route('stock.consignments'));
+        // Register Kamal Perera with Carrot, Beans, Potato
+        Livewire::test(FarmerList::class)
+            ->call('openCreateModal')
+            ->set('name', 'Kamal Perera')
+            ->set('supplier_type', 'trader')
+            ->set('phone', '0771234567')
+            ->set('address', 'Nuwara Eliya')
+            ->set('selectedProductIds', [$carrot->id, $beans->id, $potato->id])
+            ->set('is_active', true)
+            ->call('save')
+            ->assertHasNoErrors();
 
-        $grn = StockReceiving::where('reference_no', 'CON-261219-01')->firstOrFail();
-        $this->assertSame('consignment', $grn->purchase_type);
-        $this->assertSame('0.00', $grn->total_cost);
+        // Register Amal with Carrot
+        Livewire::test(FarmerList::class)
+            ->call('openCreateModal')
+            ->set('name', 'Amal')
+            ->set('supplier_type', 'farmer')
+            ->set('phone', '0777654321')
+            ->set('selectedProductIds', [$carrot->id])
+            ->set('is_active', true)
+            ->call('save')
+            ->assertHasNoErrors();
 
-        $batch = $grn->items()->firstOrFail();
-        $this->assertSame('unweighed', $batch->intake_mode);
-        $this->assertSame('open', $batch->settlement_status);
-        $this->assertSame('0.000', $batch->quantity_received);
-        $this->assertSame('0.00', $batch->buying_price);
-        $this->assertSame('250.00', $batch->selling_price);
-        $this->assertTrue($batch->isOpenUnweighed());
+        $kamal = Farmer::where('name', 'Kamal Perera')->firstOrFail();
+        $amal = Farmer::where('name', 'Amal')->firstOrFail();
 
-        // Farmer account must NOT be credited before stock is sold & settled
-        $this->assertSame(0, FarmerAccountEntry::where('farmer_id', $this->vendor->id)->count());
-        $this->assertSame('0.00', $this->vendor->fresh()->balance);
+        $this->assertSame('trader', $kamal->supplier_type);
+        $this->assertSame([$carrot->id, $beans->id, $potato->id], $kamal->suppliedProducts()->pluck('products.id')->sort()->values()->all());
+        $this->assertSame([$carrot->id], $amal->suppliedProducts()->pluck('products.id')->all());
+
+        // Filter by supplier type & product, search & deactivate Amal
+        Livewire::test(FarmerList::class)
+            ->set('supplierTypeFilter', 'trader')
+            ->assertSee('Kamal Perera')
+            ->assertDontSee('Amal')
+            ->set('supplierTypeFilter', 'all')
+            ->set('productFilter', (string) $beans->id)
+            ->assertSee('Kamal Perera')
+            ->assertDontSee('Amal')
+            ->set('productFilter', '')
+            ->call('toggleStatus', $amal->id);
+
+        $this->assertFalse((bool) $amal->fresh()->is_active);
     }
 
-    public function test_unweighed_batch_appears_in_pos_and_cashier_can_sell_with_custom_price_and_link_vendor(): void
+    public function test_unweighed_goods_pos_and_supplier_commission_report_end_to_end_without_initial_stock_batches(): void
     {
-        $stockService = app(StockService::class);
-        $grn = $stockService->receive([
-            'reference_no' => 'CON-POS-01',
-            'intake_mode' => 'unweighed',
-            'items' => [[
-                'farmer_id' => $this->vendor->id,
-                'product_id' => $this->product->id,
-                'selling_price' => '200.00',
-            ]],
-        ], $this->admin->id);
-        $batch = $grn->items()->firstOrFail();
+        $carrot = Product::create(['name' => 'Carrot', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
+        $beans = Product::create(['name' => 'Beans', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
+        $tomato = Product::create(['name' => 'Tomato', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
 
-        // Cashier WITHOUT 'override pos price' permission
+        $kamal = Farmer::create(['name' => 'Kamal', 'supplier_type' => 'trader', 'is_active' => true]);
+        $kamal->suppliedProducts()->sync([$carrot->id, $beans->id]);
+
+        $amal = Farmer::create(['name' => 'Amal', 'supplier_type' => 'farmer', 'is_active' => true]);
+        $amal->suppliedProducts()->sync([$carrot->id]);
+
+        $nimal = Farmer::create(['name' => 'Nimal', 'supplier_type' => 'farmer', 'is_active' => true]);
+        $nimal->suppliedProducts()->sync([$beans->id, $tomato->id]);
+
+        $inactiveSupplier = Farmer::create(['name' => 'Inactive Supplier', 'supplier_type' => 'trader', 'is_active' => false]);
+        $inactiveSupplier->suppliedProducts()->sync([$carrot->id]);
+
         $this->actingAs($this->cashier);
 
-        Livewire::test(CreateSale::class)
-            ->set('search', 'Leeks')
-            ->assertSee('Leeks')
-            ->assertDontSee('Vendor Nimal Perera')
-            ->call('selectProduct', $this->product->id)
-            ->assertSee('Vendor Nimal Perera')
-            ->assertSee('නොමැන්න')
-            ->call('selectFarmer', $this->vendor->id)
-            ->set('entryQuantity', '12.500')
-            ->set('entryUnitPrice', '240.00')
+        // Open Unweighed Goods POS: select Carrot -> verify ONLY active associated suppliers (Kamal, Amal) appear
+        $pos = Livewire::test(CreateSale::class)
+            ->call('setPosMode', 'unweighed')
+            ->set('search', 'Carrot')
+            ->assertSee('Carrot')
+            ->assertDontSee('Kamal')
+            ->call('selectProduct', $carrot->id)
+            ->assertSee('Kamal')
+            ->assertSee('Amal')
+            ->assertDontSee('Nimal')
+            ->assertDontSee('Inactive Supplier')
+            ->call('selectFarmer', $kamal->id)
+            ->set('entryQuantity', '20.000')
+            ->set('entryUnitPrice', '200.00')
             ->call('addEntryToCart')
-            ->assertSet('cart.' . $batch->id . '.is_unweighed', true)
-            ->set('paidAmount', '3000.00')
+            ->assertHasNoErrors();
+
+        // Also sell 5 kg of Carrot from Amal on the same bill to confirm multi-supplier separation
+        $pos->call('selectProduct', $carrot->id)
+            ->call('selectFarmer', $amal->id)
+            ->set('entryQuantity', '5.000')
+            ->set('entryUnitPrice', '220.00')
+            ->call('addEntryToCart')
+            ->set('paidAmount', '5100.00')
             ->call('checkout')
             ->assertHasNoErrors()
             ->assertSet('showReceiptModal', true);
 
-        // Second sale from the same open unweighed batch at a different price
+        // Customer receipt shows normal product name Carrot, NEVER supplier names
+        $receiptHtml = view('components.bill-receipt', [
+            'sale' => Sale::with(['items.product.unit', 'items.farmer', 'payments', 'creator', 'customer'])->latest('id')->firstOrFail(),
+            'tenderedAmount' => '5100.00',
+            'changeAmount' => '0.00',
+        ])->render();
+        $this->assertStringContainsString('Carrot', $receiptHtml);
+        $this->assertStringContainsString('20 kg', $receiptHtml);
+        $this->assertStringContainsString('4,000.00', $receiptHtml);
+        $this->assertStringNotContainsString('Kamal', $receiptHtml);
+        $this->assertStringNotContainsString('Amal', $receiptHtml);
+
+        // ZERO artificial StockReceiving / StockReceivingItem records were created!
+        $this->assertSame(0, StockReceiving::count());
+        $this->assertSame(0, StockReceivingItem::count());
+
+        // Verify SaleItem persistence for Kamal | Carrot | 20.000 kg
+        $kamalSaleItem = SaleItem::where('farmer_id', $kamal->id)->where('product_id', $carrot->id)->firstOrFail();
+        $this->assertNull($kamalSaleItem->stock_receiving_item_id);
+        $this->assertSame('unweighed', $kamalSaleItem->sale_type);
+        $this->assertSame('20.000', $kamalSaleItem->quantity);
+        $this->assertSame('200.00', $kamalSaleItem->unit_price);
+        $this->assertSame('4000.00', $kamalSaleItem->line_total);
+        $this->assertSame('open', $kamalSaleItem->settlement_status);
+
+        // Dashboard shows open unweighed sales
+        $this->actingAs($this->admin);
+        Livewire::test(Dashboard::class)
+            ->assertSee('Kamal')
+            ->assertSee('Carrot')
+            ->assertSee('20.000 kg')
+            ->assertSee('4,000.00');
+
+        // Supplier-wise Unweighed Goods Report shows Kamal | Carrot | 20.000 kg | Open, then Settle @ 10% commission
+        Livewire::test(UnweighedBatches::class)
+            ->assertSee('Kamal')
+            ->assertSee('Carrot')
+            ->assertSee('20.000 kg')
+            ->assertSee('4,000.00')
+            ->assertSee('විවෘත (Open)')
+            ->call('openDirectSettleModal', $kamal->id, $carrot->id)
+            ->assertSet('showSettleModal', true)
+            ->set('settlementMode', 'commission')
+            ->set('commissionRate', '10.00')
+            ->assertSet('previewCommissionAmount', '400.00')
+            ->assertSet('previewPayable', '3600.00')
+            ->set('payNow', true)
+            ->set('paymentMethod', 'cash')
+            ->set('payAmount', '3600.00')
+            ->call('settleAndNotify')
+            ->assertHasNoErrors()
+            ->assertSet('showSlipModal', true)
+            ->assertSee('සැපයුම්කරුගේ විකුණුම් හා පියවීම් ප්‍රකාශය')
+            ->assertSee('Kamal')
+            ->assertSee('4,000.00')
+            ->assertSee('3,600.00');
+
+        $kamalSaleItem->refresh();
+        $this->assertSame('settled', $kamalSaleItem->settlement_status);
+        $this->assertSame('10.00', $kamalSaleItem->commission_rate);
+        $this->assertSame('400.00', $kamalSaleItem->commission_amount);
+        $this->assertSame('3600.00', $kamalSaleItem->payable_amount);
+        $this->assertSame('3600.00', $kamalSaleItem->line_cost);
+
+        // Settled tab shows 10.00% commission & Rs 400.00 commission amount
+        Livewire::test(UnweighedBatches::class)
+            ->call('setTab', 'settled')
+            ->assertSee('Kamal')
+            ->assertSee('10.00%')
+            ->assertSee('Rs 400.00')
+            ->assertSee('පියවූ (Settled)');
+
+        // Voiding a sale with settled unweighed item is blocked
+        try {
+            app(SalesService::class)->void($kamalSaleItem->sale_id, $this->admin->id, 'Cannot void after payout');
+            $this->fail('Expected ValidationException when voiding settled unweighed sale.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('sale', $e->errors());
+        }
+    }
+
+    public function test_weighed_stock_and_unweighed_goods_workflows_remain_strictly_separate(): void
+    {
+        $carrot = Product::create(['name' => 'Carrot', 'category_id' => $this->category->id, 'unit_id' => $this->unit->id, 'is_active' => true]);
+        $weighedFarmer = Farmer::create(['name' => 'Weighed Farmer', 'supplier_type' => 'farmer', 'is_active' => true]);
+        $unweighedSupplier = Farmer::create(['name' => 'Unweighed Trader', 'supplier_type' => 'trader', 'is_active' => true]);
+        $unweighedSupplier->suppliedProducts()->sync([$carrot->id]);
+
+        // Create weighed batch via normal GRN
+        $grn = app(StockService::class)->receive([
+            'reference_no' => 'GRN-SEP-01',
+            'intake_mode' => 'weighed',
+            'purchase_type' => 'credit',
+            'items' => [[
+                'farmer_id' => $weighedFarmer->id,
+                'product_id' => $carrot->id,
+                'quantity_received' => '30.000',
+                'buying_price' => '120.00',
+                'selling_price' => '180.00',
+            ]],
+        ], $this->admin->id);
+        $weighedBatch = $grn->items()->firstOrFail();
+
+        $this->actingAs($this->cashier);
+
+        // In weighed POS mode: Weighed Farmer shows with 30 kg, Unweighed Trader does NOT show
         Livewire::test(CreateSale::class)
-            ->call('addBatch', $batch->id)
-            ->set('cart.' . $batch->id . '.quantity', '7.500')
-            ->set('cart.' . $batch->id . '.unit_price', '220.00')
-            ->set('paidAmount', '1650.00')
+            ->assertSet('posMode', 'weighed')
+            ->call('selectProduct', $carrot->id)
+            ->assertSee('Weighed Farmer')
+            ->assertDontSee('Unweighed Trader')
+            ->call('selectFarmer', $weighedFarmer->id)
+            ->set('entryQuantity', '5.000')
+            ->call('addEntryToCart')
+            ->set('paidAmount', '900.00')
             ->call('checkout')
             ->assertHasNoErrors();
 
-        $batch->refresh();
-        $this->assertSame('20.000', $batch->quantity_sold);
-        $this->assertCount(2, $batch->saleItems);
+        $this->assertSame('25.000', $weighedBatch->fresh()->remaining_quantity);
+
+        // In unweighed POS mode: Unweighed Trader shows, Weighed Farmer (not linked via farmer_product) does NOT show
+        Livewire::test(CreateSale::class)
+            ->call('setPosMode', 'unweighed')
+            ->call('selectProduct', $carrot->id)
+            ->assertSee('Unweighed Trader')
+            ->assertDontSee('Weighed Farmer');
+
+        // Old unweighed toggle is removed from CreateReceiving (strictly weighed GRN)
+        $this->actingAs($this->admin);
+        Livewire::test(CreateReceiving::class)
+            ->assertDontSee('Open-Weight / Consignment');
     }
 
     public function test_settling_unweighed_batch_by_commission_computes_payout_updates_ledger_and_renders_print_slip(): void
@@ -184,7 +343,6 @@ class UnweighedConsignmentTest extends TestCase
         ], $this->admin->id);
         $batch = $grn->items()->firstOrFail();
 
-        // Sell 10 kg @ 250 = 2500.00, then 5 kg @ 300 = 1500.00 -> Total 15.000 kg, Gross 4000.00
         $sale1 = $salesService->checkout([
             'payment_method' => 'cash',
             'paid_amount' => '2500.00',
@@ -215,7 +373,7 @@ class UnweighedConsignmentTest extends TestCase
             ->call('settleAndNotify')
             ->assertHasNoErrors()
             ->assertSet('showSlipModal', true)
-            ->assertSee('වෙළෙන්දාගේ විකුණුම් හා පියවීම් ප්‍රකාශය')
+            ->assertSee('සැපයුම්කරුගේ විකුණුම් හා පියවීම් ප්‍රකාශය')
             ->assertSee($sale1->invoice_no)
             ->assertSee($sale2->invoice_no)
             ->assertSee('4,000.00')
@@ -229,17 +387,14 @@ class UnweighedConsignmentTest extends TestCase
         $this->assertSame('3600.00', $batch->settled_payable_amount);
         $this->assertSame('240.00', $batch->buying_price);
 
-        // COGS backfilled across sale items equals exact payable Rs 3600.00
         $cogsTotal = $batch->saleItems()->sum('line_cost');
         $this->assertEquals(3600.00, (float) $cogsTotal);
 
-        // Vendor ledger credited 3600 and paid 3600 -> net balance 0.00
         $vendor = $this->vendor->fresh();
         $this->assertSame('3600.00', $vendor->total_received);
         $this->assertSame('3600.00', $vendor->total_paid);
         $this->assertSame('0.00', $vendor->balance);
 
-        // Cash Book recorded Rs 3600 outflow
         $this->assertSame('3600.00', CashTransaction::where('category', 'farmer_payment')->firstOrFail()->amount);
     }
 
@@ -265,7 +420,6 @@ class UnweighedConsignmentTest extends TestCase
             'items' => [['batch_id' => $batch->id, 'quantity' => '8.000', 'unit_price' => '300.00']],
         ], $this->cashier->id);
 
-        // Settle by agreed per-kg rate: Rs 210.00 * 8.000 kg = Rs 1,680.00 (without paying immediately)
         $settled = $stockService->settleUnweighedBatch($batch->id, [
             'settlement_mode' => 'rate',
             'buying_price' => '210.00',
@@ -278,7 +432,6 @@ class UnweighedConsignmentTest extends TestCase
         $this->assertSame('1680.00', $this->vendor->fresh()->balance);
         $this->assertSame('1680.00', $grn->fresh()->balance_amount);
 
-        // Selling again from already settled unweighed batch is blocked
         try {
             $salesService->checkout([
                 'payment_method' => 'cash',
@@ -290,7 +443,6 @@ class UnweighedConsignmentTest extends TestCase
             $this->assertArrayHasKey('items', $e->errors());
         }
 
-        // Voiding a sale tied to an already-settled unweighed batch is blocked to preserve payout integrity
         try {
             $salesService->void($sale->id, $this->admin->id, 'Test void');
             $this->fail('Expected ValidationException when voiding settled consignment sale.');
@@ -304,26 +456,22 @@ class UnweighedConsignmentTest extends TestCase
         $stockService = app(StockService::class);
         $salesService = app(SalesService::class);
 
-        $grn = $stockService->receive([
-            'reference_no' => 'CON-LOCK-01',
-            'intake_mode' => 'unweighed',
-            'items' => [[
-                'farmer_id' => $this->vendor->id,
-                'product_id' => $this->product->id,
-                'selling_price' => '150.00',
-            ]],
-        ], $this->admin->id);
-        $batch = $grn->items()->firstOrFail();
+        $this->vendor->suppliedProducts()->sync([$this->product->id]);
 
-        $salesService->checkout([
+        $sale = $salesService->checkout([
             'payment_method' => 'cash',
             'paid_amount' => '750.00',
-            'items' => [['batch_id' => $batch->id, 'quantity' => '5.000', 'unit_price' => '150.00']],
+            'items' => [[
+                'sale_type' => 'unweighed',
+                'farmer_id' => $this->vendor->id,
+                'product_id' => $this->product->id,
+                'quantity' => '5.000',
+                'unit_price' => '150.00',
+            ]],
         ], $this->cashier->id);
 
-        // Cashier without manage stock cannot settle
         try {
-            $stockService->settleUnweighedBatch($batch->id, [
+            $stockService->settleUnweighedSupplierSales($this->vendor->id, $this->product->id, [
                 'settlement_mode' => 'commission',
                 'commission_rate' => '10.00',
             ], $this->cashier->id);
@@ -332,7 +480,6 @@ class UnweighedConsignmentTest extends TestCase
             $this->assertTrue(true);
         }
 
-        // Close today's cash
         DailyCashClosing::create([
             'closing_date' => now()->toDateString(),
             'opening_cash' => '0.00',
@@ -345,9 +492,8 @@ class UnweighedConsignmentTest extends TestCase
             'closed_at' => now(),
         ]);
 
-        // Settlement with pay_now = cash must fail and leave batch open atomically
         try {
-            $stockService->settleUnweighedBatch($batch->id, [
+            $stockService->settleUnweighedSupplierSales($this->vendor->id, $this->product->id, [
                 'settlement_mode' => 'commission',
                 'commission_rate' => '10.00',
                 'pay_now' => true,
@@ -360,33 +506,37 @@ class UnweighedConsignmentTest extends TestCase
             $this->assertArrayHasKey('closing_date', $e->errors());
         }
 
-        $this->assertSame('open', $batch->fresh()->settlement_status);
+        $saleItem = $sale->items()->firstOrFail();
+        $this->assertSame('open', $saleItem->settlement_status);
         $this->assertSame('0.00', $this->vendor->fresh()->balance);
     }
 
-    public function test_all_consignment_integrations_quick_vendor_pos_sync_dashboard_credit_products_reports_and_slips(): void
+    public function test_historical_consignment_integrations_dashboard_credit_products_reports_and_slips(): void
     {
         $this->actingAs($this->admin);
 
-        // 1. Quick-add a vendor directly inside GRN CreateReceiving and record open unweighed batch
+        // Quick-add vendor from CreateReceiving (weighed GRN page)
         Livewire::test(CreateReceiving::class)
-            ->set('intake_mode', 'unweighed')
-            ->set('reference_no', 'CON-INT-01')
             ->call('openQuickFarmerModal', 0)
             ->assertSet('showQuickFarmerModal', true)
             ->set('newFarmerName', 'Quick Vendor Saman')
             ->set('newFarmerPhone', '0779988776')
             ->call('saveQuickFarmer')
-            ->assertSet('showQuickFarmerModal', false)
-            ->set('items.0.product_id', $this->product->id)
-            ->set('items.0.selling_price', '0.00')
-            ->call('saveReceiving')
-            ->assertHasNoErrors();
+            ->assertSet('showQuickFarmerModal', false);
 
         $saman = Farmer::where('name', 'Quick Vendor Saman')->firstOrFail();
-        $batch = StockReceivingItem::where('farmer_id', $saman->id)->firstOrFail();
 
-        // 2. POS auto-syncs paidAmount when quantity/unit_price/discount are updated (no manual paidAmount needed)
+        $grn = app(StockService::class)->receive([
+            'reference_no' => 'CON-INT-01',
+            'intake_mode' => 'unweighed',
+            'items' => [[
+                'farmer_id' => $saman->id,
+                'product_id' => $this->product->id,
+                'selling_price' => '0.00',
+            ]],
+        ], $this->admin->id);
+        $batch = $grn->items()->firstOrFail();
+
         Livewire::test(CreateSale::class)
             ->call('addBatch', $batch->id)
             ->set('cart.' . $batch->id . '.quantity', '4.000')
@@ -397,7 +547,6 @@ class UnweighedConsignmentTest extends TestCase
             ->call('checkout')
             ->assertHasNoErrors();
 
-        // 3. Dashboard, ProductList, and ReportIndex reflect open consignment awareness
         Livewire::test(Dashboard::class)
             ->assertSee('Open Consignments: 1')
             ->assertSee('Quick Vendor Saman')
@@ -413,20 +562,17 @@ class UnweighedConsignmentTest extends TestCase
             ->call('setTab', 'audit')
             ->assertSee('stock.consignment_settled');
 
-        // 4. Settle with per-unit rate Rs 75.125? -> Rs 75.00 * 4 = 300.00, leave balance unpaid, pay Rs 0.50 fractional payment
         app(StockService::class)->settleUnweighedBatch($batch->id, [
             'settlement_mode' => 'rate',
             'buying_price' => '75.00',
             'pay_now' => false,
         ], $this->admin->id);
 
-        // CreditManagement Payables includes settled consignment GRN with balance
         Livewire::test(CreditManagement::class, ['activeTab' => 'payables'])
             ->call('setTab', 'payables')
             ->assertSee('CON-INT-01')
             ->assertSee('පියවූ නොමැන්න');
 
-        // Fractional payment Rs 0.50 allowed in FarmerPayments and FarmerLedger (min:0.01)
         Livewire::test(FarmerPayments::class)
             ->call('openModal', $saman->id)
             ->set('amount', '0.50')
@@ -440,11 +586,9 @@ class UnweighedConsignmentTest extends TestCase
             ->assertHasNoErrors()
             ->call('openSlipModal', $batch->id)
             ->assertSet('showSlipModal', true)
-            ->assertSee('වෙළෙන්දාගේ විකුණුම් හා පියවීම් ප්‍රකාශය')
+            ->assertSee('සැපයුම්කරුගේ විකුණුම් හා පියවීම් ප්‍රකාශය')
             ->assertSee('Quick Vendor Saman');
 
-        // ReceivingList details modal can also open settled consignment slip directly
-        $grn = StockReceiving::where('reference_no', 'CON-INT-01')->firstOrFail();
         Livewire::test(ReceivingList::class)
             ->call('viewDetails', $grn->id)
             ->call('openSlipModal', $batch->id)

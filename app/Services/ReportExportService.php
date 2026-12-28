@@ -85,7 +85,10 @@ class ReportExportService
         $grossProfit = Decimal::sub($totalRevenue, $cogs, 2);
         $pendingConsignment = Decimal::money(
             SaleItem::whereIn('sale_id', $completedIds)
-                ->whereHas('batch', fn ($q) => $q->where('intake_mode', 'unweighed')->where('settlement_status', 'open'))
+                ->where(function ($q) {
+                    $q->where(fn ($sub) => $sub->where('sale_type', 'unweighed')->where('settlement_status', 'open'))
+                      ->orWhereHas('batch', fn ($sub) => $sub->where('intake_mode', 'unweighed')->where('settlement_status', 'open'));
+                })
                 ->sum('line_total')
         );
 

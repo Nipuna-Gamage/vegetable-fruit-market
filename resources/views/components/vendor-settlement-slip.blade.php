@@ -1,27 +1,53 @@
 @props([
-    'batch',
+    'batch' => null,
+    'summary' => null,
 ])
 
 @php
     $receipt = \App\Models\ReceiptSetting::current();
     $tz = config('app.timezone', 'Asia/Colombo');
-    $settledTime = ($batch->settled_at ?? now())->copy()->timezone($tz);
-    $unitSymbol = $batch->product?->unit?->symbol ?? '';
 
-    $completedItems = $batch->saleItems
-        ->filter(fn ($si) => $si->sale && $si->sale->status === 'completed')
-        ->sortBy('id')
-        ->values();
+    if ($summary) {
+        $settledTime = ($summary['settled_at'] ?? now())->copy()->timezone($tz);
+        $farmerModel = $summary['farmer'] ?? null;
+        $productModel = $summary['product'] ?? null;
+        $unitSymbol = $productModel?->unit?->symbol ?? '';
+        $completedItems = collect($summary['items'] ?? [])
+            ->filter(fn ($si) => $si->sale && $si->sale->status === 'completed')
+            ->sortBy('id')
+            ->values();
+        $refLabel = 'UNWEIGHED-' . ($farmerModel?->id ?? '0') . '-' . ($productModel?->id ?? '0');
+        $settlerName = strtoupper($summary['settled_by']?->name ?? auth()->user()?->name ?? 'ADMIN');
+        $settlementMode = $summary['settlement_mode'] ?? 'commission';
+        $unitBuyingPrice = $summary['unit_buying_price'] ?? '0.00';
+        $commissionRate = $summary['commission_rate'] ?? '0.00';
+        $payableAmount = \App\Support\Decimal::money($summary['payable_amount'] ?? '0');
+        $settlementNotes = $summary['notes'] ?? null;
+    } else {
+        $settledTime = ($batch->settled_at ?? now())->copy()->timezone($tz);
+        $farmerModel = $batch->farmer ?? null;
+        $productModel = $batch->product ?? null;
+        $unitSymbol = $productModel?->unit?->symbol ?? '';
+        $completedItems = $batch->saleItems
+            ->filter(fn ($si) => $si->sale && $si->sale->status === 'completed')
+            ->sortBy('id')
+            ->values();
+        $refLabel = ($batch->receiving?->reference_no ?? ('BATCH #' . $batch->id)) . ' (Batch #' . $batch->id . ')';
+        $settlerName = strtoupper($batch->settledBy?->name ?? auth()->user()?->name ?? 'ADMIN');
+        $settlementMode = $batch->settlement_mode ?? 'commission';
+        $unitBuyingPrice = $batch->buying_price ?? '0.00';
+        $commissionRate = $batch->commission_rate ?? '0.00';
+        $payableAmount = \App\Support\Decimal::money($batch->settled_payable_amount ?? '0');
+        $settlementNotes = $batch->settlement_notes ?? null;
+    }
 
     $soldQty = \App\Support\Decimal::sum($completedItems->pluck('quantity'), 3);
     $grossSales = \App\Support\Decimal::sum($completedItems->pluck('line_total'), 2);
-    $payableAmount = \App\Support\Decimal::money($batch->settled_payable_amount ?? '0');
     $deduction = \App\Support\Decimal::max('0.00', \App\Support\Decimal::sub($grossSales, $payableAmount, 2), 2);
     $qtyTrimmed = rtrim(rtrim(number_format((float) $soldQty, 3, '.', ''), '0'), '.');
     if ($qtyTrimmed === '') {
         $qtyTrimmed = '0';
     }
-    $settlerName = strtoupper($batch->settledBy?->name ?? auth()->user()?->name ?? 'ADMIN');
 @endphp
 
 <div class="thermal-bill text-slate-950 font-sans text-[12px] leading-snug select-text">
@@ -47,7 +73,7 @@
     <div class="border-t border-slate-900 my-1.5"></div>
 
     <div class="text-center font-bold text-[12px] tracking-wide py-0.5">
-        වෙළෙන්දාගේ විකුණුම් හා පියවීම් ප්‍රකාශය
+        සැපයුම්කරුගේ විකුණුම් හා පියවීම් ප්‍රකාශය
     </div>
 
     <div class="border-t border-slate-900 my-1.5"></div>
@@ -59,17 +85,17 @@
             <span>{{ $settledTime->format('h:i:s A') }}</span>
         </div>
         <div class="flex justify-between gap-2">
-            <span class="font-medium">{{ $batch->receiving?->reference_no ?? ('BATCH #' . $batch->id) }} (Batch #{{ $batch->id }})</span>
+            <span class="font-medium">{{ $refLabel }}</span>
             <span class="uppercase font-medium">{{ $settlerName }}</span>
         </div>
         <div class="flex justify-between gap-2 pt-0.5">
-            <span>වෙළෙන්දා: <strong>{{ $batch->farmer?->name ?? '-' }}</strong></span>
-            @if($batch->farmer?->phone)
-                <span>{{ $batch->farmer->phone }}</span>
+            <span>සැපයුම්කරු: <strong>{{ $farmerModel?->name ?? '-' }}</strong></span>
+            @if($farmerModel?->phone)
+                <span>{{ $farmerModel->phone }}</span>
             @endif
         </div>
         <div class="flex justify-between gap-2">
-            <span>භාණ්ඩය: <strong>{{ $batch->product?->name ?? '-' }}</strong></span>
+            <span>භාණ්ඩය: <strong>{{ $productModel?->name ?? '-' }}</strong></span>
         </div>
     </div>
 
@@ -119,23 +145,23 @@
             <span>මුළු විකුණුම් ආදායම</span>
             <span class="font-bold">{{ \App\Support\Decimal::format($grossSales, 2) }}</span>
         </div>
-        @if($batch->settlement_mode === 'rate')
+        @if($settlementMode === 'rate')
             <div class="flex justify-between text-[11px]">
                 <span>ගැනුම් මිල (ඒකකයට)</span>
-                <span>Rs {{ \App\Support\Decimal::format($batch->buying_price, 2) }}</span>
+                <span>Rs {{ \App\Support\Decimal::format($unitBuyingPrice, 2) }}</span>
             </div>
         @else
             <div class="flex justify-between text-[11px]">
-                <span>වෙළඳපොළ ගාස්තුව ({{ \App\Support\Decimal::format($batch->commission_rate, 2) }}%)</span>
+                <span>වෙළඳපොළ කොමිස් ({{ \App\Support\Decimal::format($commissionRate, 2) }}%)</span>
                 <span>- {{ \App\Support\Decimal::format($deduction, 2) }}</span>
             </div>
         @endif
         <div class="border-t border-dashed border-slate-900 pt-1.5 mt-1 flex justify-between text-[13px] font-bold">
-            <span>වෙළෙන්දාට හිමි මුදල</span>
+            <span>සැපයුම්කරුට හිමි මුදල</span>
             <span>Rs {{ \App\Support\Decimal::format($payableAmount, 2) }}</span>
         </div>
-        @if($batch->settlement_notes)
-            <div class="text-[10px] text-slate-700 pt-1">සටහන: {{ $batch->settlement_notes }}</div>
+        @if($settlementNotes)
+            <div class="text-[10px] text-slate-700 pt-1">සටහන: {{ $settlementNotes }}</div>
         @endif
     </div>
 

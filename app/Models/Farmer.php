@@ -4,15 +4,26 @@ namespace App\Models;
 
 use App\Support\Decimal;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Farmer extends Model
 {
-    protected $fillable = ['name', 'phone', 'address', 'nic', 'notes', 'is_active'];
+    protected $fillable = ['name', 'supplier_type', 'phone', 'address', 'nic', 'notes', 'is_active'];
 
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];
+    }
+
+    public function suppliedProducts(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'farmer_product')->withTimestamps();
+    }
+
+    public function unweighedSaleItems(): HasMany
+    {
+        return $this->hasMany(SaleItem::class);
     }
 
     public function batches(): HasMany

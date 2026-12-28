@@ -5,8 +5,21 @@
             <div class="flex items-center gap-2">
                 <a href="{{ route('farmers.index') }}" class="text-slate-400 hover:text-slate-600 text-sm">← ගොවීන් වෙත ආපසු</a>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800 mt-1">{{ $farmer->name }} - ගොවි ගිණුම සහ ලෙජරය</h1>
+            <h1 class="text-2xl font-bold text-slate-800 mt-1">
+                {{ $farmer->name }} - සැපයුම්කරු ගිණුම සහ ලෙජරය
+                <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold align-middle {{ $farmer->supplier_type === 'trader' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800' }}">
+                    {{ $farmer->supplier_type === 'trader' ? 'වෙළෙන්දා (Trader)' : 'ගොවියා (Farmer)' }}
+                </span>
+            </h1>
             <p class="text-sm text-slate-500">දුරකථන: {{ $farmer->phone ?? 'N/A' }} · NIC: {{ $farmer->nic ?? 'N/A' }} · {{ $farmer->address ?? '' }}</p>
+            @if($farmer->suppliedProducts->isNotEmpty())
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                    <span class="text-xs font-semibold text-slate-500">සපයන භාණ්ඩ:</span>
+                    @foreach($farmer->suppliedProducts as $sp)
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">{{ $sp->name }}</span>
+                    @endforeach
+                </div>
+            @endif
         </div>
         @can('manage farmer payments')
         <button wire:click="openPaymentModal" class="rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-500 transition">

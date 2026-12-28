@@ -7,6 +7,8 @@ use App\Models\Customer;
 use App\Models\CustomerAccountEntry;
 use App\Models\CustomerPayment;
 use App\Models\CustomerPaymentAllocation;
+use App\Models\Farmer;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SalePayment;
 use App\Models\StockReceivingItem;
@@ -57,17 +59,29 @@ class SalesService
 
         $runner = function () use ($data, $userId, $canOverridePrice, $soldAt) {
             return DB::transaction(function () use ($data, $userId, $canOverridePrice, $soldAt) {
-            // Aggregate quantities per batch first to prevent duplicate-line overselling
+            // Separate batch-based weighed lines from unweighed supplier-product lines
             $requestedByBatch = [];
+            $unweighedKeys = [];
             foreach ($data['items'] as $line) {
-                $batchId = (int) ($line['batch_id'] ?? 0);
-                if ($batchId <= 0) {
-                    throw ValidationException::withMessages(['items' => 'Invalid stock batch selected.']);
-                }
-
                 $qty = Decimal::qty($line['quantity'] ?? '0');
                 if (!Decimal::gt($qty, '0.000', 3)) {
                     throw ValidationException::withMessages(['items' => 'Item quantity must be greater than zero.']);
+                }
+
+                $isUnweighedDirect = empty($line['batch_id']) && ($line['sale_type'] ?? '') === 'unweighed';
+                if ($isUnweighedDirect) {
+                    $farmerId = (int) ($line['farmer_id'] ?? 0);
+                    $productId = (int) ($line['product_id'] ?? 0);
+                    if ($farmerId <= 0 || $productId <= 0) {
+                        throw ValidationException::withMessages(['items' => 'Supplier and product are required for unweighed goods.']);
+                    }
+                    $unweighedKeys[] = [$farmerId, $productId];
+                    continue;
+                }
+
+                $batchId = (int) ($line['batch_id'] ?? 0);
+                if ($batchId <= 0) {
+                    throw ValidationException::withMessages(['items' => 'Invalid stock batch selected.']);
                 }
 
                 $requestedByBatch[$batchId] = Decimal::add($requestedByBatch[$batchId] ?? '0.000', $qty, 3);
@@ -77,13 +91,15 @@ class SalesService
             $batchIds = array_keys($requestedByBatch);
             sort($batchIds);
 
-            $batches = StockReceivingItem::query()
-                ->with(['product', 'farmer'])
-                ->whereIn('id', $batchIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+            $batches = !empty($batchIds)
+                ? StockReceivingItem::query()
+                    ->with(['product', 'farmer'])
+                    ->whereIn('id', $batchIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id')
+                : collect();
 
             foreach ($requestedByBatch as $batchId => $totalQty) {
                 $batch = $batches->get($batchId);
@@ -108,12 +124,74 @@ class SalesService
                 }
             }
 
+            // Validate unweighed suppliers & their supplied product associations
+            $unweighedFarmers = collect();
+            $unweighedProducts = collect();
+            if (!empty($unweighedKeys)) {
+                $uFarmerIds = collect($unweighedKeys)->pluck(0)->unique()->sort()->values()->all();
+                $uProductIds = collect($unweighedKeys)->pluck(1)->unique()->sort()->values()->all();
+
+                $unweighedFarmers = Farmer::query()
+                    ->with(['suppliedProducts:id'])
+                    ->whereIn('id', $uFarmerIds)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                $unweighedProducts = Product::query()
+                    ->whereIn('id', $uProductIds)
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($unweighedKeys as [$fId, $pId]) {
+                    $supplier = $unweighedFarmers->get($fId);
+                    $product = $unweighedProducts->get($pId);
+                    if (!$supplier || !$supplier->is_active) {
+                        throw ValidationException::withMessages(['items' => 'Selected supplier is not active or was not found.']);
+                    }
+                    if (!$product || !$product->is_active) {
+                        throw ValidationException::withMessages(['items' => 'Selected product is not active or was not found.']);
+                    }
+                    if (!$supplier->suppliedProducts->contains('id', $product->id)) {
+                        throw ValidationException::withMessages([
+                            'items' => "{$supplier->name} is not registered to supply {$product->name}.",
+                        ]);
+                    }
+                }
+            }
+
             $prepared = [];
             $subtotal = Decimal::zero(2);
 
             foreach ($data['items'] as $line) {
-                $batch = $batches->get((int) $line['batch_id']);
                 $qty = Decimal::qty($line['quantity']);
+                $isUnweighedDirect = empty($line['batch_id']) && ($line['sale_type'] ?? '') === 'unweighed';
+
+                if ($isUnweighedDirect) {
+                    $supplier = $unweighedFarmers->get((int) $line['farmer_id']);
+                    $product = $unweighedProducts->get((int) $line['product_id']);
+                    $price = isset($line['unit_price']) && $line['unit_price'] !== ''
+                        ? Decimal::money($line['unit_price'])
+                        : '0.00';
+
+                    if (!Decimal::gt($price, '0.00', 2)) {
+                        throw ValidationException::withMessages(['items' => "Selling price for {$product->name} ({$supplier->name}) must be greater than zero."]);
+                    }
+
+                    $lineTotal = Decimal::mul($qty, $price, 2);
+                    $subtotal = Decimal::add($subtotal, $lineTotal, 2);
+                    $prepared[] = [
+                        'type' => 'unweighed',
+                        'farmer' => $supplier,
+                        'product' => $product,
+                        'qty' => $qty,
+                        'price' => $price,
+                        'lineTotal' => $lineTotal,
+                    ];
+                    continue;
+                }
+
+                $batch = $batches->get((int) $line['batch_id']);
                 $batchPrice = Decimal::money($batch->selling_price);
                 $price = isset($line['unit_price']) && $line['unit_price'] !== ''
                     ? Decimal::money($line['unit_price'])
@@ -132,7 +210,13 @@ class SalesService
 
                 $lineTotal = Decimal::mul($qty, $price, 2);
                 $subtotal = Decimal::add($subtotal, $lineTotal, 2);
-                $prepared[] = [$batch, $qty, $price, $lineTotal];
+                $prepared[] = [
+                    'type' => 'batch',
+                    'batch' => $batch,
+                    'qty' => $qty,
+                    'price' => $price,
+                    'lineTotal' => $lineTotal,
+                ];
             }
 
             $discount = Decimal::money($data['discount'] ?? '0');
@@ -198,19 +282,40 @@ class SalesService
                 'created_by' => $userId,
             ]);
 
-            foreach ($prepared as [$batch, $qty, $price, $lineTotal]) {
+            foreach ($prepared as $prep) {
+                if ($prep['type'] === 'unweighed') {
+                    $sale->items()->create([
+                        'stock_receiving_item_id' => null,
+                        'farmer_id' => $prep['farmer']->id,
+                        'product_id' => $prep['product']->id,
+                        'sale_type' => 'unweighed',
+                        'quantity' => $prep['qty'],
+                        'unit_price' => $prep['price'],
+                        'unit_cost' => Decimal::zero(2),
+                        'line_total' => $prep['lineTotal'],
+                        'line_cost' => Decimal::zero(2),
+                        'settlement_status' => 'open',
+                    ]);
+                    continue;
+                }
+
+                /** @var StockReceivingItem $batch */
+                $batch = $prep['batch'];
                 $cost = Decimal::money($batch->buying_price);
                 $sale->items()->create([
                     'stock_receiving_item_id' => $batch->id,
+                    'farmer_id' => $batch->farmer_id,
                     'product_id' => $batch->product_id,
-                    'quantity' => $qty,
-                    'unit_price' => $price,
+                    'sale_type' => $batch->isUnweighed() ? 'unweighed' : 'weighed',
+                    'quantity' => $prep['qty'],
+                    'unit_price' => $prep['price'],
                     'unit_cost' => $cost,
-                    'line_total' => $lineTotal,
-                    'line_cost' => Decimal::mul($qty, $cost, 2),
+                    'line_total' => $prep['lineTotal'],
+                    'line_cost' => Decimal::mul($prep['qty'], $cost, 2),
+                    'settlement_status' => $batch->isUnweighed() ? 'open' : 'settled',
                 ]);
 
-                $batch->quantity_sold = Decimal::add($batch->quantity_sold, $qty, 3);
+                $batch->quantity_sold = Decimal::add($batch->quantity_sold, $prep['qty'], 3);
                 $batch->save();
             }
 
@@ -266,7 +371,7 @@ class SalesService
                 'created_at' => now(),
             ]);
 
-            return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.product', 'payments', 'creator', 'customer']);
+            return $sale->load(['items.batch.farmer', 'items.batch.product.unit', 'items.farmer', 'items.product.unit', 'payments', 'creator', 'customer']);
         }, 3);
         };
 
@@ -299,15 +404,25 @@ class SalesService
                 throw ValidationException::withMessages(['sale' => 'This sale is already voided.']);
             }
 
+            foreach ($sale->items as $item) {
+                if ($item->sale_type === 'unweighed' && $item->settlement_status === 'settled') {
+                    throw ValidationException::withMessages([
+                        'sale' => "Cannot void {$sale->invoice_no} because unweighed supplier sales have already been settled.",
+                    ]);
+                }
+            }
+
             // Lock all impacted batches in ascending order before restoring stock
-            $batchIds = $sale->items->pluck('stock_receiving_item_id')->unique()->sort()->values()->all();
-            $batches = StockReceivingItem::query()
-                ->with(['product', 'farmer'])
-                ->whereIn('id', $batchIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+            $batchIds = $sale->items->pluck('stock_receiving_item_id')->filter()->unique()->sort()->values()->all();
+            $batches = !empty($batchIds)
+                ? StockReceivingItem::query()
+                    ->with(['product', 'farmer'])
+                    ->whereIn('id', $batchIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id')
+                : collect();
 
             foreach ($batches as $batch) {
                 if ($batch->intake_mode === 'unweighed' && $batch->settlement_status === 'settled') {

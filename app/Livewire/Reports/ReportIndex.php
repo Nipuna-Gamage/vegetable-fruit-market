@@ -56,7 +56,10 @@ class ReportIndex extends Component
             : '0.0';
         $pendingConsignmentSales = Decimal::money(
             SaleItem::whereIn('sale_id', $completedSaleIds)
-                ->whereHas('batch', fn ($q) => $q->where('intake_mode', 'unweighed')->where('settlement_status', 'open'))
+                ->where(function ($q) {
+                    $q->where(fn ($sub) => $sub->where('sale_type', 'unweighed')->where('settlement_status', 'open'))
+                      ->orWhereHas('batch', fn ($sub) => $sub->where('intake_mode', 'unweighed')->where('settlement_status', 'open'));
+                })
                 ->sum('line_total')
         );
 

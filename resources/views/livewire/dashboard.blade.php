@@ -9,11 +9,11 @@
             <a href="{{ route('pos') }}" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-500 transition">
                 + POS බිල්පත්
             </a>
+            <a href="{{ route('pos.unweighed') }}" class="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-500 transition">
+                🧺 නොමැන්න POS
+            </a>
             @endcan
             @can('manage stock')
-            <a href="{{ route('stock.receivings.create', ['mode' => 'unweighed']) }}" class="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-500 transition">
-                + නොමැන්න තොග
-            </a>
             <a href="{{ route('stock.receivings.create') }}" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-700 transition">
                 + තොග ලබාගන්න (GRN)
             </a>
@@ -147,8 +147,8 @@
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 border-b text-slate-500 font-semibold">
                     <tr>
-                        <th class="p-2.5">Batch #</th>
-                        <th class="p-2.5">වෙළෙන්දා</th>
+                        <th class="p-2.5">වර්ගය</th>
+                        <th class="p-2.5">වෙළෙන්දා / සැපයුම්කරු</th>
                         <th class="p-2.5">භාණ්ඩය</th>
                         <th class="p-2.5 text-right">මෙතෙක් විකුණූ ප්‍රමාණය</th>
                         <th class="p-2.5 text-right">මෙතෙක් විකුණුම් එකතුව</th>
@@ -156,20 +156,15 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($openConsignments as $cb)
-                        @php
-                            $cItems = $cb->saleItems->filter(fn ($si) => $si->sale && $si->sale->status === 'completed');
-                            $cQty = \App\Support\Decimal::sum($cItems->pluck('quantity'), 3);
-                            $cGross = \App\Support\Decimal::sum($cItems->pluck('line_total'), 2);
-                        @endphp
                         <tr class="hover:bg-amber-50/40">
-                            <td class="p-2.5 font-mono font-semibold">#{{ $cb->id }}</td>
-                            <td class="p-2.5 font-medium text-slate-800">{{ $cb->farmer?->name }}</td>
-                            <td class="p-2.5 text-slate-700">{{ $cb->product?->name }}</td>
-                            <td class="p-2.5 text-right font-semibold">{{ $cQty }} {{ $cb->product?->unit?->symbol ?? '' }}</td>
-                            <td class="p-2.5 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($cGross, 2) }}</td>
+                            <td class="p-2.5 font-mono font-semibold">{{ $cb['ref'] }}</td>
+                            <td class="p-2.5 font-medium text-slate-800">{{ $cb['farmer'] }}</td>
+                            <td class="p-2.5 text-slate-700">{{ $cb['product'] }}</td>
+                            <td class="p-2.5 text-right font-semibold">{{ $cb['qty'] }} {{ $cb['unit'] }}</td>
+                            <td class="p-2.5 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($cb['gross'], 2) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="p-4 text-center text-slate-400">දැනට විවෘත නොමැන්න තොග කිසිවක් නොමැත.</td></tr>
+                        <tr><td colspan="5" class="p-4 text-center text-slate-400">දැනට විවෘත නොමැන්න විකුණුම් කිසිවක් නොමැත.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -1,9 +1,23 @@
 <div class="mx-auto max-w-[1600px] space-y-3" id="smart-pos-root">
-    <!-- Top Bar & Keyboard Shortcut Legend -->
+    <!-- Top Bar & Workflow Mode Switcher -->
     <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2 {{ $showReceiptModal ? 'no-print' : '' }}">
-        <div>
-            <h1 class="text-xl font-bold text-slate-900">බිල්පත් දැමීම (Smart Fast POS)</h1>
-            <p class="text-xs text-slate-500">1. භාණ්ඩය තෝරන්න → 2. වෙළෙන්දා / Batch තෝරන්න → 3. ප්‍රමාණය යොදා බිල්පත සම්පූර්ණ කරන්න</p>
+        <div class="flex flex-wrap items-center gap-3">
+            <div>
+                <h1 class="text-xl font-bold text-slate-900">බිල්පත් දැමීම (Smart Fast POS)</h1>
+                <p class="text-xs text-slate-500">1. භාණ්ඩය තෝරන්න → 2. {{ $posMode === 'unweighed' ? 'සැපයුම්කරු' : 'වෙළෙන්දා / Batch' }} තෝරන්න → 3. ප්‍රමාණය යොදා බිල්පත සම්පූර්ණ කරන්න</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-200/70 p-1 border border-slate-300/70">
+                <button type="button"
+                        wire:click="setPosMode('weighed')"
+                        class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $posMode === 'weighed' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-700 hover:text-slate-900' }}">
+                    ⚖️ මැන ගත් තොග (Weighed)
+                </button>
+                <button type="button"
+                        wire:click="setPosMode('unweighed')"
+                        class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $posMode === 'unweighed' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-700 hover:text-slate-900' }}">
+                    🧺 නොමැන්න භාණ්ඩ (Unweighed)
+                </button>
+            </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
@@ -127,10 +141,17 @@
                             <span class="text-[11px] text-slate-400">{{ $product->unit->symbol ?? '' }}{{ $product->category ? ' · ' . $product->category->name : '' }}</span>
                         </div>
                         <div class="flex items-center justify-between gap-1">
-                            @if($avail['open_unweighed'] > 0 && !\App\Support\Decimal::gt($avail['weighed_qty'], '0.000', 3))
-                                <span class="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                                    නොමැන්න තොග
-                                </span>
+                            @if($posMode === 'unweighed')
+                                @php $supCount = (int) ($avail['supplier_count'] ?? 0); @endphp
+                                @if($supCount > 0)
+                                    <span class="inline-flex items-center rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                        සැපයුම්කරුවන් {{ $supCount }}
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                        සැපයුම්කරුවන් නැත
+                                    </span>
+                                @endif
                             @elseif($avail['has_stock'])
                                 <span class="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                                     තොග ඇත
@@ -225,87 +246,136 @@
                                     </div>
                                 </div>
                                 <div class="mt-1.5 flex items-center justify-between text-xs gap-2">
-                                    <span>
-                                        @if($opt['has_weighed'] && $opt['has_unweighed'])
-                                            තොගය: <strong class="text-slate-900">{{ $opt['total_available'] }} {{ $unitSym }} + නොමැන්න</strong>
-                                        @elseif($opt['has_unweighed'])
-                                            <strong class="text-amber-700">නොමැන්න තොග</strong>
-                                        @else
-                                            තොගය: <strong class="text-slate-900">{{ $opt['total_available'] }} {{ $unitSym }}</strong>
-                                        @endif
-                                    </span>
-                                    <span class="font-bold text-emerald-700">
-                                        @if(\App\Support\Decimal::gt($opt['min_price'], '0.00', 2))
-                                            @if(\App\Support\Decimal::eq($opt['min_price'], $opt['max_price'], 2))
-                                                Rs {{ \App\Support\Decimal::format($opt['min_price'], 2) }}{{ $unitSym ? ' / ' . $unitSym : '' }}
-                                            @else
-                                                Rs {{ \App\Support\Decimal::format($opt['min_price'], 2) }} – {{ \App\Support\Decimal::format($opt['max_price'], 2) }}
+                                    @if($posMode === 'unweighed')
+                                        <span class="inline-flex items-center gap-1.5">
+                                            <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold {{ $opt['farmer']->supplier_type === 'trader' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800' }}">
+                                                {{ $opt['farmer']->supplier_type === 'trader' ? 'වෙළෙන්දා' : 'ගොවියා' }}
+                                            </span>
+                                            @if($opt['farmer']->phone)
+                                                <span class="text-slate-500">{{ $opt['farmer']->phone }}</span>
                                             @endif
-                                        @else
-                                            POS හි මිල
-                                        @endif
-                                    </span>
+                                        </span>
+                                        <span class="font-bold text-amber-700">නොමැන්න සැපයුම</span>
+                                    @else
+                                        <span>
+                                            තොගය: <strong class="text-slate-900">{{ $opt['total_available'] }} {{ $unitSym }}</strong>
+                                        </span>
+                                        <span class="font-bold text-emerald-700">
+                                            @if(\App\Support\Decimal::gt($opt['min_price'], '0.00', 2))
+                                                @if(\App\Support\Decimal::eq($opt['min_price'], $opt['max_price'], 2))
+                                                    Rs {{ \App\Support\Decimal::format($opt['min_price'], 2) }}{{ $unitSym ? ' / ' . $unitSym : '' }}
+                                                @else
+                                                    Rs {{ \App\Support\Decimal::format($opt['min_price'], 2) }} – {{ \App\Support\Decimal::format($opt['max_price'], 2) }}
+                                                @endif
+                                            @else
+                                                POS හි මිල
+                                            @endif
+                                        </span>
+                                    @endif
                                 </div>
                             </button>
                         @endforeach
                     </div>
                 @else
-                    <div class="rounded-lg bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">
-                        මෙම භාණ්ඩය සඳහා දැනට තොග ඇති වෙළෙන්දන් හමු නොවීය.
+                    <div class="rounded-lg bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500 space-y-2">
+                        <p>{{ $posMode === 'unweighed' ? 'මෙම භාණ්ඩය සඳහා ලියාපදිංචි කළ සක්‍රීය සැපයුම්කරුවන් නොමැත.' : 'මෙම භාණ්ඩය සඳහා දැනට තොග ඇති වෙළෙන්දන් හමු නොවීය.' }}</p>
+                        @if($posMode === 'unweighed')
+                            @can('manage farmers')
+                                <a href="{{ route('farmers.index') }}" class="inline-block text-emerald-700 font-semibold hover:underline">
+                                    + සැපයුම්කරුවන් වෙත ගොස් භාණ්ඩ සම්බන්ධ කරන්න →
+                                </a>
+                            @endcan
+                        @endif
                     </div>
                 @endif
 
-                <!-- Batch Selector (if Farmer has >1 batch) & Quick Quantity Entry -->
-                @if($selectedFarmerId && $selectedBatch)
-                    @php
-                        $unitSym = $selectedProduct->unit->symbol ?? '';
-                        $isBatchUnweighed = $selectedBatch->isUnweighed();
-                        $canEditEntryPrice = $isBatchUnweighed || auth()->user()?->can('override pos price');
-                    @endphp
-                    <div class="rounded-xl bg-slate-50 border border-emerald-200 p-3.5 space-y-3">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-bold text-emerald-800">
-                                වෙළෙන්දා: {{ $selectedBatch->farmer?->name }} · Batch #{{ $selectedBatch->id }}
-                            </span>
-                            <span class="font-semibold {{ $isBatchUnweighed ? 'text-amber-700' : 'text-slate-700' }}">
-                                {{ $isBatchUnweighed ? 'නොමැන්න තොග' : 'ඉතිරි: ' . $selectedBatch->remaining_quantity . ' ' . $unitSym }}
-                            </span>
-                        </div>
-
-                        @if($selectedFarmerBatches->count() > 1)
-                            <div class="flex flex-wrap gap-1.5">
-                                @foreach($selectedFarmerBatches as $b)
-                                    <button type="button"
-                                            wire:click="selectBatch({{ $b->id }})"
-                                            class="rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition {{ (int)$selectedBatchId === (int)$b->id ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-400' }}">
-                                        Batch #{{ $b->id }} · {{ $b->isOpenUnweighed() ? 'නොමැන්න' : $b->remaining_quantity . ' ' . $unitSym }} · Rs {{ \App\Support\Decimal::format($b->selling_price, 2) }}
-                                    </button>
-                                @endforeach
-                            </div>
-                        @endif
-
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <div>
-                                <label class="block text-[11px] font-medium text-slate-600 mb-1">මිල (Rs{{ $unitSym ? ' / ' . $unitSym : '' }})</label>
-                                <input id="pos-entry-price"
-                                       type="number" step="0.01" min="0.01"
-                                       wire:model.live.debounce.150ms="entryUnitPrice"
-                                       @readonly(!$canEditEntryPrice)
-                                       class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none {{ !$canEditEntryPrice ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white' }}">
-                                @error('entryUnitPrice') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
+                <!-- Supplier Quantity Entry (Unweighed Mode) OR Batch Selector & Quantity Entry (Weighed Mode) -->
+                @if(($posMode === 'unweighed' && $selectedFarmerId && $selectedUnweighedFarmer) || ($posMode === 'weighed' && $selectedFarmerId && $selectedBatch))
+                    @if($posMode === 'unweighed')
+                        @php
+                            $unitSym = $selectedProduct->unit->symbol ?? '';
+                        @endphp
+                        <div class="rounded-xl bg-amber-50/50 border border-amber-200 p-3.5 space-y-3">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-amber-900">
+                                    සැපයුම්කරු: {{ $selectedUnweighedFarmer->name }}
+                                </span>
+                                <span class="font-semibold text-amber-700">
+                                    නොමැන්න භාණ්ඩ විකුණුම
+                                </span>
                             </div>
 
-                            <div>
-                                <label class="block text-[11px] font-medium text-slate-600 mb-1">ප්‍රමාණය ({{ $unitSym ?: 'Qty' }}) · F4</label>
-                                <input id="pos-entry-qty"
-                                       type="number" step="0.001" min="0.001"
-                                       @if(!$isBatchUnweighed) max="{{ $selectedBatch->remaining_quantity }}" @endif
-                                       wire:model.live.debounce.150ms="entryQuantity"
-                                       wire:keydown.enter.prevent="addEntryToCart"
-                                       class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none">
-                                @error('entryQuantity') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">විකුණුම් මිල (Rs{{ $unitSym ? ' / ' . $unitSym : '' }}) *</label>
+                                    <input id="pos-entry-price"
+                                           type="number" step="0.01" min="0.01"
+                                           wire:model.live.debounce.150ms="entryUnitPrice"
+                                           class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-semibold focus:border-amber-500 focus:outline-none">
+                                    @error('entryUnitPrice') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">ප්‍රමාණය ({{ $unitSym ?: 'Qty' }}) · F4 *</label>
+                                    <input id="pos-entry-qty"
+                                           type="number" step="0.001" min="0.001"
+                                           wire:model.live.debounce.150ms="entryQuantity"
+                                           wire:keydown.enter.prevent="addEntryToCart"
+                                           class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-bold focus:border-amber-500 focus:ring-1 focus:ring-amber-500 focus:outline-none">
+                                    @error('entryQuantity') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
+                                </div>
                             </div>
-                        </div>
+                    @else
+                        @php
+                            $unitSym = $selectedProduct->unit->symbol ?? '';
+                            $isBatchUnweighed = $selectedBatch->isUnweighed();
+                            $canEditEntryPrice = $isBatchUnweighed || auth()->user()?->can('override pos price');
+                        @endphp
+                        <div class="rounded-xl bg-slate-50 border border-emerald-200 p-3.5 space-y-3">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-emerald-800">
+                                    වෙළෙන්දා: {{ $selectedBatch->farmer?->name }} · Batch #{{ $selectedBatch->id }}
+                                </span>
+                                <span class="font-semibold {{ $isBatchUnweighed ? 'text-amber-700' : 'text-slate-700' }}">
+                                    {{ $isBatchUnweighed ? 'නොමැන්න තොග' : 'ඉතිරි: ' . $selectedBatch->remaining_quantity . ' ' . $unitSym }}
+                                </span>
+                            </div>
+
+                            @if($selectedFarmerBatches->count() > 1)
+                                <div class="flex flex-wrap gap-1.5">
+                                    @foreach($selectedFarmerBatches as $b)
+                                        <button type="button"
+                                                wire:click="selectBatch({{ $b->id }})"
+                                                class="rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition {{ (int)$selectedBatchId === (int)$b->id ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-400' }}">
+                                            Batch #{{ $b->id }} · {{ $b->isOpenUnweighed() ? 'නොමැන්න' : $b->remaining_quantity . ' ' . $unitSym }} · Rs {{ \App\Support\Decimal::format($b->selling_price, 2) }}
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">මිල (Rs{{ $unitSym ? ' / ' . $unitSym : '' }})</label>
+                                    <input id="pos-entry-price"
+                                           type="number" step="0.01" min="0.01"
+                                           wire:model.live.debounce.150ms="entryUnitPrice"
+                                           @readonly(!$canEditEntryPrice)
+                                           class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none {{ !$canEditEntryPrice ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : 'bg-white' }}">
+                                    @error('entryUnitPrice') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
+                                </div>
+
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">ප්‍රමාණය ({{ $unitSym ?: 'Qty' }}) · F4</label>
+                                    <input id="pos-entry-qty"
+                                           type="number" step="0.001" min="0.001"
+                                           @if(!$isBatchUnweighed) max="{{ $selectedBatch->remaining_quantity }}" @endif
+                                           wire:model.live.debounce.150ms="entryQuantity"
+                                           wire:keydown.enter.prevent="addEntryToCart"
+                                           class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-bold focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none">
+                                    @error('entryQuantity') <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p> @enderror
+                                </div>
+                            </div>
+                    @endif
 
                         <!-- Quick Quantity Chips -->
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -362,11 +432,14 @@
                                             {{ $line['product'] }} <span class="font-normal text-slate-400">{{ $line['unit'] ? '(' . $line['unit'] . ')' : '' }}</span>
                                         </p>
                                         <p class="text-[11px] text-slate-500 truncate">
-                                            {{ $line['farmer'] }} · #{{ $line['batch_id'] }}
+                                            {{ $line['farmer'] }}
                                             @if($line['is_unweighed'] ?? false)
-                                                · <span class="text-amber-700 font-semibold">නොමැන්න</span>
-                                            @elseif($line['available'] !== null)
-                                                · උපරිම {{ $line['available'] }}
+                                                · <span class="text-amber-700 font-semibold">නොමැන්න භාණ්ඩ</span>
+                                            @else
+                                                · #{{ $line['batch_id'] }}
+                                                @if($line['available'] !== null)
+                                                    · උපරිම {{ $line['available'] }}
+                                                @endif
                                             @endif
                                         </p>
                                     </div>
