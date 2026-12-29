@@ -1,6 +1,6 @@
 VEGETABLE & FRUIT MARKET MANAGEMENT SYSTEM — PROJECT STATUS
 
-Status: VERIFIED (77/77 PHPUnit Tests Passing, 592 Assertions)
+Status: VERIFIED (65/65 PHPUnit Tests Passing, 578 Assertions)
 Stack: Laravel 12.74 + Livewire 3 + Tailwind CSS v4 + Spatie Permission + MySQL/MariaDB 10.11
 
 Implemented Modules & Security Hardening:
@@ -10,20 +10,19 @@ Implemented Modules & Security Hardening:
    - Global `SecurityHeaders` middleware (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`), minimum 8-char password enforcement, self/last-admin demotion protection, and production-safe `.env.example` defaults (`APP_DEBUG=false`).
    - Permission middleware on web/export routes and authorization checks in every Livewire component, controller, and backend service.
 
-2. Inventory, GRN, Consignments & Farmers
-   - Batch-level goods receiving (`StockService::receive`) with `credit`, `partial`, and `paid` purchase settlement modes plus quick-add vendor support.
-   - Open-Weight / Unweighed Consignment workflow (`intake_mode = 'unweighed'`) allowing intake by vendor + product, POS selling with flexible pricing and per-sale vendor attribution, post-sale vendor settlement (`rate` or `commission` % modes) via `/stock/consignments`, immediate or ledger payout, COGS backfill, and printable Vendor Settlement Slips.
-   - Stock adjustments (`damage` / `return`) with `lockForUpdate()` batch locking and farmer ledger synchronization.
-   - Farmer accounts ledger & payout protection preventing overpayments unless `is_advance=true` with `allow farmer advance` permission.
+2. Unified Supplier Management & Unweighed Goods Workflow
+   - Suppliers/Farmers (`/farmers`, `farmer_product` pivot) linking farmers/traders to supplied products, searchable by type/product/status.
+   - Permanent removal of redundant Weighed Stock receiving/adjustment tables and duplicate POS routes (`2026_12_29_000002_remove_weighed_stock_and_unify_unweighed`), keeping one unified 30-table schema.
+   - Post-sale unweighed settlement (`/stock/consignments`) supporting `rate` and `commission` % modes, optional immediate vendor payout, COGS backfill, farmer ledger credit posting, and printable Vendor Settlement Slips.
+   - Farmer accounts ledger & payout protection preventing overpayments unless `is_advance=true` with `allow farmer advance` permission, plus clear closed-cash warnings in payment modals.
 
-3. POS, Credit Sales, Customers & Void Reconciliation
-   - Batch-explicit POS checkout (`SalesService::checkout`) preventing overselling and duplicate-batch line abuse.
-   - Server-side price enforcement against batch selling price (override restricted to `override pos price` permission).
+3. Unified Smart Fast POS, Credit Sales, Customers & Void Reconciliation
+   - Two-step POS (`/pos`, `SalesService::checkout`) selecting Product -> Associated Active Supplier -> Quantity & Price, with categories, recently used products, keyboard shortcuts (`F2`, `F3`, `F4`, `F8`, `F12`, `Esc`), quick buyer creation, and customizable `80mm` thermal receipts (`/settings/receipt`).
    - Customer credit limits, FIFO/targeted credit invoice collection (`CustomerPaymentService`), and `customer_payment_allocations` tracking.
-   - Atomic void workflow (`SalesService::void`) restoring stock, reversing checkout `SalePayment` rows, reversing allocated subsequent `CustomerPayment` slices, posting Cash/Bank outflows, reconciling customer ledgers, and recording `AuditLog` entries.
+   - Atomic void workflow (`SalesService::void`) reversing checkout `SalePayment` rows, reversing allocated subsequent `CustomerPayment` slices, posting Cash/Bank outflows, reconciling customer ledgers, and recording `AuditLog` entries.
 
 4. Treasury, Daily Closing Concurrency & Payment Consistency
-   - Standardized monetary channels (`cash`, `bank`, `card`, `cheque`) across POS, GRN, Farmer Payments, Customer Payments, Credit Book, and Expenses (`TreasuryService::SUPPORTED_CHANNELS`).
+   - Standardized monetary channels (`cash`, `bank`, `card`, `cheque`) across POS, Farmer Payments, Customer Payments, Credit Book, and Expenses (`TreasuryService::SUPPORTED_CHANNELS`).
    - Centralized closed-date cash validation (`TreasuryService::ensureCashDateNotClosed`) combined with per-date MariaDB/MySQL advisory mutex locking (`TreasuryService::withCashDateLock` using `GET_LOCK`/`RELEASE_LOCK`) across `closeDay()` and all cash-mutating services.
    - Verified under real multi-process concurrent MariaDB connections (`DailyCashClosingConcurrencyTest`).
 
@@ -37,11 +36,11 @@ Implemented Modules & Security Hardening:
    - Full-schema restore verified on an isolated MariaDB database (`vegetable_fruit_market_restore_sandbox`) covering tables, rows, indexes, foreign keys, `AFTER INSERT` triggers, and stored procedures (`DatabaseBackupTest`).
 
 Verified Test Results (`php artisan test`):
-- Total: 77 passed, 0 failed, 0 skipped (592 assertions)
+- Total: 65 passed, 0 failed, 0 skipped (578 assertions)
 - Security hardening tests (headers, rate limit, no hardcoded passwords, XLSX formula defense, SQL upload safety): PASSED
 - Real concurrent MariaDB test: PASSED
 - Isolated backup & restore test (tables, data, indexes, FK, triggers, procedures): PASSED
 - End-to-end financial reconciliation test: PASSED
 
 Distributable Source Package Hygiene:
-- `.env`, `vendor/`, `node_modules/`, `.git/`, runtime `storage/` backups/dumps/uploads/logs/views/testing artifacts, `bootstrap/cache/*.php`, `.phpunit.result.cache`, and archives are excluded from the clean source ZIP while required `.gitignore` files are preserved.
+- `.env`, `vendor/`, `node_modules/`, `.git/`, runtime `storage/` backups/dumps/uploads/logs/views/testing artifacts, `bootstrap/cache/*.php`, `.phpunit.result.cache`, and archives are excluded from `vegetable-fruit-market-source.zip` while required `.gitignore` files are preserved.

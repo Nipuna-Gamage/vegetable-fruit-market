@@ -1,39 +1,39 @@
 # Vegetable & Fruit Market Management System
 
-A production-ready **Laravel 12 + Livewire 3 + Tailwind CSS v4 + MySQL/MariaDB** management platform built for Sri Lankan wholesale and retail vegetable & fruit markets. Designed with a Sinhala-first operational UI, strict batch-level stock control, open-weight consignment vendor settlements, credit management, treasury registers, automated backups, and hardened commercial security.
+A production-ready **Laravel 12 + Livewire 3 + Tailwind CSS v4 + MySQL/MariaDB** management platform built for Sri Lankan wholesale and retail vegetable & fruit markets. Designed with a Sinhala-first operational UI, a unified **Unweighed Goods POS & Consignment Supplier Workflow**, supplier-product mapping, commission/rate vendor settlement, credit management, treasury registers, automated backups, and hardened commercial security.
 
 ---
 
 ## Core Capabilities
 
-### 1. Inventory, Batch GRN & Open-Weight Consignments
-- **Standard Weighed GRN (`/stock/receivings/create`)**: Multi-batch stock receiving per farmer/product with explicit buying/selling prices and `credit`, `partial`, or `paid` purchase settlement modes (`total_cost`, `paid_amount`, `balance_amount`).
-- **Open-Weight / Unweighed Consignments (`/stock/receivings/create?mode=unweighed`, `/stock/consignments`)**:
-  - Record incoming stock by vendor and product without weighing upfront.
-  - Items remain available in POS (`open` status), linking every sale directly to the vendor's batch with flexible POS pricing.
-  - Close & settle batches after selling using either **per-unit buying rate (`buying_price × sold_qty`)** or **market commission % (`gross_sales − commission%`)**, with optional immediate vendor payout, automatic COGS backfill, and printable **Vendor Settlement Slips**.
-- **Stock Adjustments (`/stock/adjustments`)**: Record damaged spoilage or farmer returns synced to batch balances and farmer ledgers (`remaining = received − sold − damaged − returned`).
-- **Product Catalog (`/products`, `/categories-units`)**: Products, SKUs, categories, measurement units (`kg`, `g`, `pcs`, `bunch`), and live stock/consignment indicators.
+### 1. Supplier & Product Catalog Management (`/farmers`, `/farmers/{farmer}`, `/products`, `/categories-units`)
+- **Suppliers / Farmers & Traders (`/farmers`)**: Register farmers and traders (`supplier_type`: `farmer` / `trader`), contact details, active/inactive status, and link each supplier to the specific products they supply (`farmer_product`).
+- **Supplier Ledger & Settlements (`/farmers/{farmer}`, `/farmer-payments`)**: Track pending unsettled sales, settled ledger credits, payouts, overpayment protection, permission-gated advance payments (`allow farmer advance`), and printable **Vendor Settlement Slips**.
+- **Product Catalog (`/products`, `/categories-units`)**: Manage products, SKUs, categories, measurement units (`kg`, `g`, `pcs`, `bunch`), and active suppliers per item.
 
-### 2. Batch-Aware POS & Custom Thermal Receipts (`/pos`, `/sales`, `/settings/receipt`)
-- Fast product/SKU dropdown search (`F12` checkout shortcut) with explicit batch & farmer selection.
-- Walk-in, wholesale, and retail buyer checkout with `+ එක් කරන්න` quick buyer registration directly from POS.
-- Payment channels: `Cash`, `Card`, `Bank`, `Cheque`, and `Credit Sale` (with optional partial down-payment and credit-limit enforcement).
-- Server-side price validation against batch selling price (overrides restricted to `override pos price`, except open unweighed consignments which support live POS pricing).
-- Customizable store header/footer details via `/settings/receipt` (stored in `receipt_settings` with read-only software credit line) and printable thermal receipts (`80mm`).
-- Audit-safe sale voiding (`/sales`): restores stock batches, reverses checkout `SalePayment` entries and allocated subsequent `CustomerPayment` slices, posts treasury outflows, and logs every action.
+### 2. Unified Smart Fast POS & Custom Thermal Receipts (`/pos`, `/sales`, `/settings/receipt`)
+- **Two-Step Smart Fast POS (`/pos`)**:
+  1. Search or pick product by category / recently sold items (`F2` search focus, arrow-key navigation, quick quantities, `F8` payment focus, `F12` checkout).
+  2. Automatically lists only **active suppliers linked to that product**; select supplier, enter selling quantity and price, and add to cart.
+- **Multiple Suppliers & Buyers**: Combine items from different farmers/suppliers on one invoice, select Walk-in or registered wholesale/retail buyers (`+ එක් කරන්න` quick-add directly inside POS).
+- **Payment Channels**: `Cash`, `Card`, `Bank`, `Cheque`, and `Credit Sale` (with optional partial down-payment and credit-limit enforcement).
+- **Customizable Receipts (`/settings/receipt`)**: Editable store header/footer (`receipt_settings`) with read-only software credit line and clean `80mm` thermal receipt output showing product name, quantity, unit price, and total (preserving supplier attribution internally).
+- **Audit-Safe Sale Voiding (`/sales`)**: Reverses checkout `SalePayment` rows and allocated subsequent `CustomerPayment` slices, posts Cash/Bank outflows, reconciles customer ledgers, and records audit logs.
 
-### 3. Farmers, Customers & Credit Book (`/farmers`, `/customers`, `/credits`)
-- **Farmers & Vendor Ledgers (`/farmers`, `/farmers/{farmer}`, `/farmer-payments`)**: Track supply credits, payouts, overpayment protection, permission-gated advance payments (`allow farmer advance`), and consignment slip reprints.
+### 3. Unweighed Consignment Sales Settlement (`/stock/consignments`)
+- Automatically aggregates unweighed POS sales (`settlement_status = open`) by supplier and product without requiring upfront weighed stock receiving or artificial batch quantities.
+- Settle open sales using either **commission percentage (`gross_sales − commission%`)** or **per-unit buying rate (`buying_price × sold_qty`)**, with optional immediate payout (`Cash`, `Bank`, `Card`, `Cheque`), COGS backfill, farmer ledger credit posting, and printable settlement slips.
+
+### 4. Customers & Credit Book (`/customers`, `/customers/{customer}`, `/credits`)
 - **Wholesale & Retail Customers (`/customers`, `/customers/{customer}`)**: Buyer types (`wholesale` / `retail`), credit limits, invoice balances, and FIFO or targeted invoice payment allocation (`customer_payment_allocations`).
-- **Unified Credit Book Hub (`/credits`)**: Manage **Customer Receivables (`ණයට දුන්`)** and **Farmer Payables (`ණයට ගත්`)** in one view.
+- **Unified Credit Book Hub (`/credits`)**: Manage **Customer Receivables (`ණයට දුන්`)** and **Farmer Payables (`ණයට ගත්`)** in one place.
 
-### 4. Treasury, Cash Control & Expenses (`/cash-book`, `/cash-closing`, `/bank-register`, `/expenses`)
-- **Cash Book (`/cash-book`) & Bank Register (`/bank-register`)**: Automated double-entry style cash and bank/card/cheque tracking across POS sales, void refunds, farmer/customer payments, GRN purchases, deposits, and cheque clearing (`pending`, `cleared`, `bounced`).
-- **Daily Cash Closing (`/cash-closing`)**: Expected vs counted cash variance tracking with per-date MySQL/MariaDB advisory locking (`GET_LOCK`/`RELEASE_LOCK`) and row locks preventing race conditions or backdated entries on closed dates.
+### 5. Treasury, Cash Control & Expenses (`/cash-book`, `/cash-closing`, `/bank-register`, `/expenses`)
+- **Cash Book (`/cash-book`) & Bank Register (`/bank-register`)**: Double-entry style cash and bank/card/cheque tracking across POS sales, void refunds, farmer/customer payments, expenses, deposits, and cheque clearing (`pending`, `cleared`, `bounced`).
+- **Daily Cash Closing (`/cash-closing`)**: Expected vs counted cash variance tracking with per-date MySQL/MariaDB advisory locking (`GET_LOCK`/`RELEASE_LOCK`) and row locks preventing race conditions or cash transactions on closed dates.
 
-### 5. Reports, Exports & Backups (`/reports`, `/backups`, `/users`)
-- **Financial & Operational Reports (`/reports`)**: Sales & Revenue, Inventory Valuation, Farmer Settlements, Profit & Loss (`P&L`), and Audit Trail filtering.
+### 6. Reports, Exports & Backups (`/reports`, `/backups`, `/users`)
+- **Financial & Operational Reports (`/reports`)**: Sales & Revenue, Supplier-wise & Product-wise Sales, Unweighed Consignment Commissions, Profit & Loss (`P&L`), and Audit Trail filtering.
 - **PDF & Native Excel Exports**: Landscape PDF exports (`barryvdh/laravel-dompdf`) and native `.xlsx` workbooks (`App\Support\XlsxBuilder`) with spreadsheet formula-injection neutralization.
 - **Database Backup & Restore (`/backups`)**: Private `.sql` snapshots stored outside `public/` (`storage/app/backups`), upload SQL integrity validation, automatic `pre-restore` safety backups, credential-redacted error reporting, and audit logs.
 - **User & Role Management (`/users`)**: Spatie RBAC across `admin`, `manager`, and `cashier` (20 permissions).
@@ -128,9 +128,10 @@ The automated PHPUnit test suite targets the isolated test database configured i
 php artisan test
 ```
 
-- **Latest Verified Result**: **77 passed, 0 failed, 0 skipped (592 assertions)**
-  - Financial reconciliation across POS, GRN, payments, expenses, treasury registers, and reports
-  - Open-weight consignment intake, POS billing, commission/rate payout settlement, and printable slips
+- **Latest Verified Result**: **65 passed, 0 failed, 0 skipped (578 assertions)**
+  - Unified POS product -> supplier selection, shortcuts, and custom thermal receipt printing (`PosLivewireTest`, `ReceiptSettingsTest`)
+  - Supplier-product linking, unweighed sales attribution, commission/rate payout settlement, and slips (`UnweighedConsignmentTest`)
+  - Financial reconciliation across POS, settlements, payments, expenses, treasury registers, and reports (`FinancialReconciliationTest`)
   - Multi-process concurrent MariaDB daily cash closing lock tests (`DailyCashClosingConcurrencyTest`)
   - Isolated database backup & full-schema restore validation (`DatabaseBackupTest`)
   - Security headers, login throttling, RBAC, XLSX formula-injection defense, and SQL upload validation (`SecurityHardeningTest`)
