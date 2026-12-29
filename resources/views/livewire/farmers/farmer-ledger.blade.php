@@ -176,6 +176,11 @@
                         <span class="text-slate-600">වත්මන් ශේෂය:</span>
                         <span class="font-bold text-rose-700">Rs {{ \App\Support\Decimal::format($farmer->balance, 2) }}</span>
                     </div>
+                    @if($todayCashClosed && $paymentMethod === 'cash')
+                        <div class="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-800 leading-relaxed">
+                            අද දින ({{ now()->toDateString() }}) දෛනික මුදල් පියවීම (Daily Cash Closing) දැනටමත් අවසන් කර ඇති බැවින් <strong>Cash</strong> මගින් ගෙවිය නොහැක. අදම ගෙවීමට <strong>බැංකු (Bank)</strong> හෝ <strong>චෙක්පත් (Cheque)</strong> තෝරන්න.
+                        </div>
+                    @endif
                     <div>
                         <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවන මුදල (Rs) *</label>
                         <input type="number" step="0.01" min="0.01" wire:model="paymentAmount" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none" required>
@@ -192,11 +197,12 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">ගෙවීමේ ක්‍රමය *</label>
-                            <select wire:model="paymentMethod" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                            <select wire:model.live="paymentMethod" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                                 <option value="cash">මුදල් (Cash)</option>
                                 <option value="bank">බැංකු (Bank)</option>
                                 <option value="cheque">චෙක්පත් (Cheque)</option>
                             </select>
+                            @error('paymentMethod') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-700 mb-1">Reference / චෙක්පත් #</label>

@@ -2,11 +2,13 @@
 
 namespace App\Livewire\Farmers;
 
+use App\Models\DailyCashClosing;
 use App\Models\Farmer;
 use App\Models\FarmerPayment;
 use App\Services\FarmerPaymentService;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -91,6 +93,13 @@ class FarmerPayments extends Component
 
             session()->flash('success', 'Farmer payment recorded.');
             $this->closeModal();
+        } catch (ValidationException $e) {
+            if (array_key_exists('closing_date', $e->errors())) {
+                $todayStr = now()->toDateString();
+                $this->addError('method', "අද දින ({$todayStr}) දෛනික මුදල් පියවීම අවසන් කර ඇති බැවින් Cash මගින් ගෙවිය නොහැක. බැංකු (Bank) හෝ චෙක්පත් (Cheque) තෝරන්න.");
+            } else {
+                $this->addError('amount', $e->getMessage());
+            }
         } catch (\Exception $e) {
             $this->addError('amount', $e->getMessage());
         }
@@ -110,7 +119,8 @@ class FarmerPayments extends Component
 
         $payments = $query->paginate(15);
         $allFarmers = Farmer::where('is_active', true)->orderBy('name')->get();
+        $todayCashClosed = DailyCashClosing::whereDate('closing_date', now()->toDateString())->exists();
 
-        return view('livewire.farmers.farmer-payments', compact('payments', 'allFarmers'))->layout('layouts.app');
+        return view('livewire.farmers.farmer-payments', compact('payments', 'allFarmers', 'todayCashClosed'))->layout('layouts.app');
     }
 }

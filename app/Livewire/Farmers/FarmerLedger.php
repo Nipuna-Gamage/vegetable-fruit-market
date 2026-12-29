@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Farmers;
 
+use App\Models\DailyCashClosing;
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
 use App\Models\Product;
@@ -10,6 +11,7 @@ use App\Services\FarmerPaymentService;
 use App\Support\Decimal;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class FarmerLedger extends Component
@@ -75,6 +77,13 @@ class FarmerLedger extends Component
             session()->flash('success', 'සැපයුම්කරුට ගෙවීම සාර්ථකව සටහන් කරන ලදි.');
             $this->closePaymentModal();
             $this->farmer->refresh();
+        } catch (ValidationException $e) {
+            if (array_key_exists('closing_date', $e->errors())) {
+                $todayStr = now()->toDateString();
+                $this->addError('paymentMethod', "අද දින ({$todayStr}) දෛනික මුදල් පියවීම අවසන් කර ඇති බැවින් Cash මගින් ගෙවිය නොහැක. බැංකු (Bank) හෝ චෙක්පත් (Cheque) තෝරන්න.");
+            } else {
+                $this->addError('paymentAmount', $e->getMessage());
+            }
         } catch (\Exception $e) {
             $this->addError('paymentAmount', $e->getMessage());
         }
@@ -157,7 +166,9 @@ class FarmerLedger extends Component
             ->take(50)
             ->get();
 
-        return view('livewire.farmers.farmer-ledger', compact('ledger', 'saleItems'))
+        $todayCashClosed = DailyCashClosing::whereDate('closing_date', now()->toDateString())->exists();
+
+        return view('livewire.farmers.farmer-ledger', compact('ledger', 'saleItems', 'todayCashClosed'))
             ->layout('layouts.app');
     }
 }
