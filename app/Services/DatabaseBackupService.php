@@ -442,14 +442,6 @@ class DatabaseBackupService
     }
 
     /**
-     * @return array<int, string>
-     */
-    protected function splitSqlStatements(string $sql): array
-    {
-        return $this->tokenizeSqlStatements($sql)['statements'];
-    }
-
-    /**
      * Split SQL file into individual statements safely while handling DELIMITER directives
      * and detecting unclosed quotes or block comments.
      *

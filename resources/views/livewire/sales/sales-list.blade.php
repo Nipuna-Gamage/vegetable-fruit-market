@@ -190,7 +190,7 @@
                     <button wire:click="closeVoidModal" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
                 <p class="text-sm text-slate-600">
-                    මෙම බිල්පත අවලංගු කිරීමෙන් අදාළ ගොවි Batch වලට තොග නැවත එකතු වේ. මෙය ආපසු හැරවිය නොහැක.
+                    මෙම බිල්පත අවලංගු කිරීමෙන් ලැබුණු මුදල් ගෙවීම් සහ ගිණුම් ශේෂ ආපසු හැරවේ. මෙය ආපසු හැරවිය නොහැක.
                 </p>
                 <div>
                     <label class="block text-xs font-medium text-slate-700 mb-1">අවලංගු කිරීමට හේතුව *</label>

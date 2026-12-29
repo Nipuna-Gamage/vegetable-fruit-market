@@ -134,7 +134,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-700 mb-1">සටහන් (Notes)</label>
-                        <input type="text" wire:model="notes" placeholder="උදා: Batch #4 සඳහා ගෙවීම" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
+                        <input type="text" wire:model="notes" placeholder="උදා: කැරට් විකුණුම් පියවීම සඳහා ගෙවීම" class="w-full rounded-lg border border-slate-300 p-2 text-sm focus:border-emerald-500 focus:outline-none">
                     </div>
                     <div class="flex justify-end gap-2 pt-3 border-t">
                         <button type="button" wire:click="closeModal" class="rounded-lg border px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">අවලංගු කරන්න</button>
