@@ -6,9 +6,9 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @can('manage pos')
-                <a href="{{ route('pos.unweighed') }}"
-                   class="rounded-lg bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition">
-                    🧺 නොමැන්න POS වෙත
+                <a href="{{ route('pos') }}"
+                   class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition">
+                    💳 බිල්පත් / POS වෙත
                 </a>
             @endcan
             @can('manage farmers')
@@ -110,29 +110,15 @@
                             </td>
                             <td class="p-3 text-right">
                                 @if($row['settlement_status'] === 'open')
-                                    @if($row['source'] === 'batch')
-                                        <button type="button" wire:click="openSettleModal({{ $row['batch_id'] }})"
-                                                class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition">
-                                            ගණනය කර පියවන්න
-                                        </button>
-                                    @else
-                                        <button type="button" wire:click="openDirectSettleModal({{ $row['farmer_id'] }}, {{ $row['product_id'] }})"
-                                                class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition">
-                                            ගණනය කර පියවන්න
-                                        </button>
-                                    @endif
+                                    <button type="button" wire:click="openDirectSettleModal({{ $row['farmer_id'] }}, {{ $row['product_id'] }})"
+                                            class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition">
+                                        ගණනය කර පියවන්න
+                                    </button>
                                 @else
-                                    @if($row['source'] === 'batch')
-                                        <button type="button" wire:click="openSlipModal({{ $row['batch_id'] }})"
-                                                class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition">
-                                            🖨️ ප්‍රකාශය / Print
-                                        </button>
-                                    @else
-                                        <button type="button" wire:click="openDirectSlipModal({{ $row['farmer_id'] }}, {{ $row['product_id'] }}, '{{ $row['settled_at_iso'] }}')"
-                                                class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition">
-                                            🖨️ ප්‍රකාශය / Print
-                                        </button>
-                                    @endif
+                                    <button type="button" wire:click="openDirectSlipModal({{ $row['farmer_id'] }}, {{ $row['product_id'] }}, '{{ $row['settled_at_iso'] }}')"
+                                            class="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition">
+                                        🖨️ ප්‍රකාශය / Print
+                                    </button>
                                 @endif
                             </td>
                         </tr>
@@ -305,10 +291,10 @@
     @endif
 
     <!-- Printable Supplier Settlement Slip Modal -->
-    @if($showSlipModal && ($slipBatch || $this->slipSummary))
+    @if($showSlipModal && $this->slipSummary)
         <div class="print-modal-wrapper fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
             <div class="print-receipt-card w-full max-w-[380px] rounded-xl bg-white p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto text-slate-950">
-                <x-vendor-settlement-slip :batch="$slipBatch" :summary="$this->slipSummary" />
+                <x-vendor-settlement-slip :summary="$this->slipSummary" />
 
                 <div class="no-print flex gap-2 pt-3 border-t border-slate-200">
                     <button type="button" onclick="window.print()" class="flex-1 rounded-lg bg-slate-800 hover:bg-slate-700 py-2.5 text-xs font-semibold text-white transition">

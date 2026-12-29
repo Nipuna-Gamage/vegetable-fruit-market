@@ -8,7 +8,6 @@ use App\Livewire\Sales\SalesList;
 use App\Models\Category;
 use App\Models\Farmer;
 use App\Models\Product;
-use App\Models\StockReceiving;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -93,21 +92,14 @@ class ReceiptSettingsTest extends TestCase
         $cat = Category::create(['name' => 'Veg', 'is_active' => true]);
         $farmer = Farmer::create(['name' => 'Farmer Saman', 'is_active' => true]);
         $product = Product::create(['name' => 'Beans', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
-
-        $grn = StockReceiving::create(['reference_no' => 'GRN-SET-01', 'received_at' => now(), 'created_by' => $this->admin->id]);
-        $batch = $grn->items()->create([
-            'farmer_id' => $farmer->id,
-            'product_id' => $product->id,
-            'quantity_received' => '20.000',
-            'quantity_sold' => '0.000',
-            'quantity_damaged' => '0.000',
-            'quantity_returned' => '0.000',
-            'buying_price' => '100.00',
-            'selling_price' => '150.00',
-        ]);
+        $farmer->suppliedProducts()->sync([$product->id]);
 
         Livewire::test(CreateSale::class)
-            ->call('addBatch', $batch->id)
+            ->call('selectProduct', $product->id)
+            ->call('selectFarmer', $farmer->id)
+            ->set('entryQuantity', '1.000')
+            ->set('entryUnitPrice', '150.00')
+            ->call('addEntryToCart')
             ->set('paidAmount', '150.00')
             ->call('checkout')
             ->assertHasNoErrors()

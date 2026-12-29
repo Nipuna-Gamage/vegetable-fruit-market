@@ -186,7 +186,7 @@ class FarmerList extends Component
 
     public function render()
     {
-        $query = Farmer::withCount(['batches', 'payments', 'suppliedProducts'])
+        $query = Farmer::withCount(['payments', 'suppliedProducts'])
             ->with(['ledgerEntries', 'suppliedProducts:id,name'])
             ->latest();
 

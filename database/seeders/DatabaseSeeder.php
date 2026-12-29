@@ -9,12 +9,10 @@ use App\Models\Expense;
 use App\Models\Farmer;
 use App\Models\Product;
 use App\Models\ReceiptSetting;
-use App\Models\StockReceiving;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\FarmerPaymentService;
 use App\Services\SalesService;
-use App\Services\StockService;
 use App\Services\TreasuryService;
 use App\Support\Decimal;
 use Illuminate\Database\Seeder;
@@ -174,7 +172,7 @@ class DatabaseSeeder extends Seeder
         $f4 = Farmer::firstOrCreate(['nic' => '198834567890'], ['name' => 'Sumanadasa Perera', 'phone' => '0753456789', 'address' => 'Keppetipola', 'is_active' => true]);
 
         // 8. Demo Customers (Wholesale & Retail Buyers)
-        $cWholesale1 = Customer::firstOrCreate(
+        Customer::firstOrCreate(
             ['phone' => '0778899001'],
             ['name' => 'කමල් තොග වෙළඳසැල (Kamal Wholesale)', 'customer_type' => 'wholesale', 'address' => 'Matara Main Market', 'credit_limit' => '100000.00', 'is_active' => true]
         );
@@ -187,116 +185,9 @@ class DatabaseSeeder extends Seeder
             ['name' => 'නිමලි පෙරේරා (Retail)', 'customer_type' => 'retail', 'address' => 'Kirinda, Puhulwella', 'credit_limit' => '10000.00', 'is_active' => true]
         );
 
-        // 9. Demo Stock, Sales, Consignments & Treasury Movements (Reconciled via Services)
-        if (StockReceiving::count() === 0) {
-            $stockService = app(StockService::class);
-            $salesService = app(SalesService::class);
-            $farmerPaymentService = app(FarmerPaymentService::class);
-            $treasury = app(TreasuryService::class);
-
-            $weighedGrn = $stockService->receive([
-                'reference_no' => 'GRN-' . now()->format('ymd') . '-001',
-                'received_at' => now()->subHours(5),
-                'notes' => 'Morning weighed harvest supply',
-                'intake_mode' => 'weighed',
-                'purchase_type' => 'credit',
-                'items' => [
-                    ['farmer_id' => $f1->id, 'product_id' => $pCarrot->id, 'quantity_received' => '120.000', 'buying_price' => '180.00', 'selling_price' => '240.00'],
-                    ['farmer_id' => $f3->id, 'product_id' => $pTomato->id, 'quantity_received' => '200.000', 'buying_price' => '140.00', 'selling_price' => '190.00'],
-                    ['farmer_id' => $f2->id, 'product_id' => $pPotato->id, 'quantity_received' => '300.000', 'buying_price' => '220.00', 'selling_price' => '290.00'],
-                    ['farmer_id' => $f4->id, 'product_id' => $pOnion->id, 'quantity_received' => '150.000', 'buying_price' => '310.00', 'selling_price' => '390.00'],
-                    ['farmer_id' => $f1->id, 'product_id' => $pChilli->id, 'quantity_received' => '45.000', 'buying_price' => '450.00', 'selling_price' => '600.00'],
-                    ['farmer_id' => $f4->id, 'product_id' => $pBanana->id, 'quantity_received' => '100.000', 'buying_price' => '130.00', 'selling_price' => '180.00'],
-                    ['farmer_id' => $f2->id, 'product_id' => $pPapaya->id, 'quantity_received' => '75.000', 'buying_price' => '110.00', 'selling_price' => '160.00'],
-                    ['farmer_id' => $f3->id, 'product_id' => $pSpinach->id, 'quantity_received' => '60.000', 'buying_price' => '40.00', 'selling_price' => '60.00'],
-                ],
-            ], $admin->id);
-
-            $weighedItems = $weighedGrn->items;
-            $carrotBatch = $weighedItems->firstWhere('product_id', $pCarrot->id);
-            $potatoBatch = $weighedItems->firstWhere('product_id', $pPotato->id);
-            $bananaBatch = $weighedItems->firstWhere('product_id', $pBanana->id);
-
-            $consignGrn = $stockService->receive([
-                'reference_no' => 'CON-' . now()->format('ymd') . '-001',
-                'received_at' => now()->subHours(3),
-                'notes' => 'Morning unweighed consignment arrival',
-                'intake_mode' => 'unweighed',
-                'items' => [
-                    ['farmer_id' => $f3->id, 'product_id' => $pCarrot->id, 'selling_price' => '230.00'],
-                    ['farmer_id' => $f2->id, 'product_id' => $pTomato->id, 'selling_price' => '185.00'],
-                ],
-            ], $admin->id);
-
-            $openCarrotConsignment = $consignGrn->items->firstWhere('product_id', $pCarrot->id);
-
-            $salesService->checkout([
-                'payment_method' => 'cash',
-                'discount' => '0.00',
-                'paid_amount' => '2406.00',
-                'items' => [
-                    ['batch_id' => $carrotBatch->id, 'quantity' => '3.000', 'unit_price' => '240.00'],
-                    ['batch_id' => $bananaBatch->id, 'quantity' => '4.000', 'unit_price' => '180.00'],
-                    ['batch_id' => $openCarrotConsignment->id, 'quantity' => '4.200', 'unit_price' => '230.00'],
-                ],
-            ], $operator->id);
-
-            $salesService->checkout([
-                'customer_id' => $cWholesale1->id,
-                'payment_method' => 'credit',
-                'down_payment_method' => 'cash',
-                'discount' => '0.00',
-                'paid_amount' => '5000.00',
-                'items' => [
-                    ['batch_id' => $potatoBatch->id, 'quantity' => '50.000', 'unit_price' => '290.00'],
-                    ['batch_id' => $carrotBatch->id, 'quantity' => '2.000', 'unit_price' => '240.00'],
-                ],
-            ], $operator->id);
-
-            $farmerPaymentService->recordPayment([
-                'farmer_id' => $f1->id,
-                'amount' => '3000.00',
-                'method' => 'cash',
-                'is_advance' => false,
-                'reference' => 'PMT-DEMO-01',
-                'paid_at' => now()->subHour(),
-                'notes' => 'Initial part-payment for morning supply',
-            ], $admin->id);
-
-            DB::transaction(function () use ($admin, $treasury) {
-                $expAmt = Decimal::money('1200.00');
-                $exp = Expense::create([
-                    'expense_date' => now()->toDateString(),
-                    'category' => 'Transport',
-                    'description' => 'Unloading & ice supply',
-                    'amount' => $expAmt,
-                    'payment_method' => 'cash',
-                    'reference' => 'EXP-DEMO-01',
-                    'created_by' => $admin->id,
-                ]);
-
-                $treasury->postPaymentMovement(
-                    'cash',
-                    'out',
-                    'expense',
-                    $expAmt,
-                    now(),
-                    'Expense (Transport): Unloading & ice supply',
-                    Expense::class,
-                    $exp->id,
-                    'EXP-DEMO-01',
-                    $admin->id
-                );
-
-                AuditLog::create([
-                    'user_id' => $admin->id,
-                    'action' => 'expense.created',
-                    'subject_type' => Expense::class,
-                    'subject_id' => $exp->id,
-                    'description' => 'Demo expense recorded: Rs 1,200.00',
-                    'created_at' => now(),
-                ]);
-            });
-        }
+        $f1->suppliedProducts()->syncWithoutDetaching([$pCarrot->id, $pChilli->id]);
+        $f2->suppliedProducts()->syncWithoutDetaching([$pPotato->id, $pPapaya->id, $pTomato->id]);
+        $f3->suppliedProducts()->syncWithoutDetaching([$pTomato->id, $pCarrot->id, $pSpinach->id]);
+        $f4->suppliedProducts()->syncWithoutDetaching([$pOnion->id, $pBanana->id]);
     }
 }

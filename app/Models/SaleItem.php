@@ -1,14 +1,16 @@
 <?php
+
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-class SaleItem extends Model {
+
+class SaleItem extends Model
+{
     protected $fillable = [
         'sale_id',
-        'stock_receiving_item_id',
         'farmer_id',
         'product_id',
-        'sale_type',
         'quantity',
         'unit_price',
         'unit_cost',
@@ -24,7 +26,8 @@ class SaleItem extends Model {
         'settlement_notes',
     ];
 
-    protected function casts(): array {
+    protected function casts(): array
+    {
         return [
             'quantity' => 'decimal:3',
             'unit_price' => 'decimal:2',
@@ -38,19 +41,28 @@ class SaleItem extends Model {
         ];
     }
 
-    public function sale(): BelongsTo { return $this->belongsTo(Sale::class); }
-    public function batch(): BelongsTo { return $this->belongsTo(StockReceivingItem::class, 'stock_receiving_item_id'); }
-    public function farmer(): BelongsTo { return $this->belongsTo(Farmer::class); }
-    public function product(): BelongsTo { return $this->belongsTo(Product::class); }
-    public function settledBy(): BelongsTo { return $this->belongsTo(User::class, 'settled_by'); }
-
-    public function isUnweighed(): bool
+    public function sale(): BelongsTo
     {
-        return $this->sale_type === 'unweighed';
+        return $this->belongsTo(Sale::class);
+    }
+
+    public function farmer(): BelongsTo
+    {
+        return $this->belongsTo(Farmer::class);
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function settledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'settled_by');
     }
 
     public function isOpenUnweighed(): bool
     {
-        return $this->sale_type === 'unweighed' && $this->settlement_status === 'open';
+        return $this->settlement_status === 'open';
     }
 }

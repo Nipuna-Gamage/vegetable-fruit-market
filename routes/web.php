@@ -14,9 +14,6 @@ use App\Livewire\Customers\CustomerLedger;
 use App\Livewire\Credit\CreditManagement;
 use App\Livewire\Products\ProductList;
 use App\Livewire\Products\CategoriesUnits;
-use App\Livewire\Stock\ReceivingList;
-use App\Livewire\Stock\CreateReceiving;
-use App\Livewire\Stock\StockAdjustments;
 use App\Livewire\Stock\UnweighedBatches;
 use App\Livewire\Expenses\ExpenseList;
 use App\Livewire\Reports\ReportIndex;
@@ -51,10 +48,6 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:manage pos')
         ->name('pos');
 
-    Route::get('/pos/unweighed', CreateSale::class)
-        ->middleware('permission:manage pos')
-        ->name('pos.unweighed');
-
     Route::get('/sales', SalesList::class)
         ->middleware('permission:manage pos|void sales')
         ->name('sales.index');
@@ -79,10 +72,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('permission:manage stock')->group(function () {
-        Route::get('/stock/receivings', ReceivingList::class)->name('stock.receivings');
-        Route::get('/stock/receivings/create', CreateReceiving::class)->name('stock.receivings.create');
         Route::get('/stock/consignments', UnweighedBatches::class)->name('stock.consignments');
-        Route::get('/stock/adjustments', StockAdjustments::class)->name('stock.adjustments');
     });
 
     Route::get('/expenses', ExpenseList::class)

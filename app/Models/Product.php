@@ -9,7 +9,7 @@ class Product extends Model {
     protected function casts(): array { return ['is_active' => 'boolean']; }
     public function category(): BelongsTo { return $this->belongsTo(Category::class); }
     public function unit(): BelongsTo { return $this->belongsTo(Unit::class); }
-    public function batches(): HasMany { return $this->hasMany(StockReceivingItem::class); }
     public function suppliers(): BelongsToMany { return $this->belongsToMany(Farmer::class, 'farmer_product')->withTimestamps(); }
+    public function saleItems(): HasMany { return $this->hasMany(SaleItem::class); }
     public function unweighedSaleItems(): HasMany { return $this->hasMany(SaleItem::class); }
 }

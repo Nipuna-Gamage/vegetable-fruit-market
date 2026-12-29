@@ -26,9 +26,9 @@ class Farmer extends Model
         return $this->hasMany(SaleItem::class);
     }
 
-    public function batches(): HasMany
+    public function saleItems(): HasMany
     {
-        return $this->hasMany(StockReceivingItem::class);
+        return $this->hasMany(SaleItem::class);
     }
 
     public function payments(): HasMany

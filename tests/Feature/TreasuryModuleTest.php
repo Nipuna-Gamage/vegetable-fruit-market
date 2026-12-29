@@ -10,11 +10,8 @@ use App\Models\BankTransaction;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\DailyCashClosing;
-use App\Models\Expense;
 use App\Models\Farmer;
 use App\Models\Product;
-use App\Models\StockReceiving;
-use App\Models\StockReceivingItem;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\CustomerPaymentService;
@@ -37,7 +34,7 @@ class TreasuryModuleTest extends TestCase
     protected User $cashier;
     protected Farmer $farmer;
     protected Customer $customer;
-    protected StockReceivingItem $batch;
+    protected Product $product;
 
     protected function setUp(): void
     {
@@ -87,33 +84,16 @@ class TreasuryModuleTest extends TestCase
         $cat = Category::create(['name' => 'Veg', 'is_active' => true]);
         $this->farmer = Farmer::create(['name' => 'Treasury Farmer', 'is_active' => true]);
         $this->customer = Customer::create(['name' => 'Treasury Buyer', 'credit_limit' => '50000.00', 'is_active' => true]);
-        $product = Product::create(['name' => 'Tomato', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
-
-        $grn = StockReceiving::create([
-            'reference_no' => 'GRN-TRS-01',
-            'received_at' => now(),
-            'created_by' => $this->manager->id,
-        ]);
-
-        $this->batch = $grn->items()->create([
-            'farmer_id' => $this->farmer->id,
-            'product_id' => $product->id,
-            'quantity_received' => '100.000',
-            'quantity_sold' => '0.000',
-            'quantity_damaged' => '0.000',
-            'quantity_returned' => '0.000',
-            'buying_price' => '100.00',
-            'selling_price' => '150.00',
-        ]);
+        $this->product = Product::create(['name' => 'Tomato', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
+        $this->farmer->suppliedProducts()->sync([$this->product->id]);
     }
 
     public function test_pos_sale_void_farmer_payment_customer_payment_and_expense_post_to_treasury(): void
     {
         $salesService = app(SalesService::class);
 
-        // Cash POS sale: 10 kg * 150 = 1500
         $cashSale = $salesService->checkout([
-            'items' => [['batch_id' => $this->batch->id, 'quantity' => '10.000', 'unit_price' => '150.00']],
+            'items' => [['farmer_id' => $this->farmer->id, 'product_id' => $this->product->id, 'quantity' => '10.000', 'unit_price' => '150.00']],
             'paid_amount' => '1500.00',
             'payment_method' => 'cash',
         ], $this->manager->id);
@@ -127,9 +107,8 @@ class TreasuryModuleTest extends TestCase
             'source_id' => $cashPayment->id,
         ]);
 
-        // Card POS sale + Void reversal: 4 kg * 150 = 600
         $cardSale = $salesService->checkout([
-            'items' => [['batch_id' => $this->batch->id, 'quantity' => '4.000', 'unit_price' => '150.00']],
+            'items' => [['farmer_id' => $this->farmer->id, 'product_id' => $this->product->id, 'quantity' => '4.000', 'unit_price' => '150.00']],
             'paid_amount' => '600.00',
             'payment_method' => 'card',
             'reference' => 'CARD-991',
@@ -158,10 +137,9 @@ class TreasuryModuleTest extends TestCase
             'source_id' => $reversal->id,
         ]);
 
-        // Credit sale + customer bank payment
         $creditSale = $salesService->checkout([
             'customer_id' => $this->customer->id,
-            'items' => [['batch_id' => $this->batch->id, 'quantity' => '10.000', 'unit_price' => '150.00']],
+            'items' => [['farmer_id' => $this->farmer->id, 'product_id' => $this->product->id, 'quantity' => '10.000', 'unit_price' => '150.00']],
             'paid_amount' => '0.00',
             'payment_method' => 'credit',
         ], $this->manager->id);
@@ -182,14 +160,13 @@ class TreasuryModuleTest extends TestCase
             'amount' => 500.00,
         ]);
 
-        // Farmer balance via GRN receiving ledger entry + cash payout
         \App\Models\FarmerAccountEntry::create([
             'farmer_id' => $this->farmer->id,
             'entry_date' => now()->toDateString(),
             'entry_type' => 'receiving',
             'credit' => '10000.00',
             'debit' => '0.00',
-            'description' => 'GRN Payable',
+            'description' => 'Settled Supplier Payable',
             'created_by' => $this->manager->id,
         ]);
 
@@ -206,7 +183,6 @@ class TreasuryModuleTest extends TestCase
             'amount' => 400.00,
         ]);
 
-        // Expense via Livewire
         $this->actingAs($this->manager);
         Livewire::test(ExpenseList::class)
             ->call('openModal')
@@ -323,7 +299,6 @@ class TreasuryModuleTest extends TestCase
         $this->assertSame('740.00', (string) $closing->counted_cash);
         $this->assertSame('-10.00', (string) $closing->variance);
 
-        // Duplicate close same date blocked
         $this->expectException(ValidationException::class);
         $treasury->closeDay($today, '740.00', null, $this->manager->id);
     }

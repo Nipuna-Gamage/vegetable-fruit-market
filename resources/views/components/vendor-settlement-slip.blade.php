@@ -1,5 +1,4 @@
 @props([
-    'batch' => null,
     'summary' => null,
 ])
 
@@ -7,39 +6,21 @@
     $receipt = \App\Models\ReceiptSetting::current();
     $tz = config('app.timezone', 'Asia/Colombo');
 
-    if ($summary) {
-        $settledTime = ($summary['settled_at'] ?? now())->copy()->timezone($tz);
-        $farmerModel = $summary['farmer'] ?? null;
-        $productModel = $summary['product'] ?? null;
-        $unitSymbol = $productModel?->unit?->symbol ?? '';
-        $completedItems = collect($summary['items'] ?? [])
-            ->filter(fn ($si) => $si->sale && $si->sale->status === 'completed')
-            ->sortBy('id')
-            ->values();
-        $refLabel = 'UNWEIGHED-' . ($farmerModel?->id ?? '0') . '-' . ($productModel?->id ?? '0');
-        $settlerName = strtoupper($summary['settled_by']?->name ?? auth()->user()?->name ?? 'ADMIN');
-        $settlementMode = $summary['settlement_mode'] ?? 'commission';
-        $unitBuyingPrice = $summary['unit_buying_price'] ?? '0.00';
-        $commissionRate = $summary['commission_rate'] ?? '0.00';
-        $payableAmount = \App\Support\Decimal::money($summary['payable_amount'] ?? '0');
-        $settlementNotes = $summary['notes'] ?? null;
-    } else {
-        $settledTime = ($batch->settled_at ?? now())->copy()->timezone($tz);
-        $farmerModel = $batch->farmer ?? null;
-        $productModel = $batch->product ?? null;
-        $unitSymbol = $productModel?->unit?->symbol ?? '';
-        $completedItems = $batch->saleItems
-            ->filter(fn ($si) => $si->sale && $si->sale->status === 'completed')
-            ->sortBy('id')
-            ->values();
-        $refLabel = ($batch->receiving?->reference_no ?? ('BATCH #' . $batch->id)) . ' (Batch #' . $batch->id . ')';
-        $settlerName = strtoupper($batch->settledBy?->name ?? auth()->user()?->name ?? 'ADMIN');
-        $settlementMode = $batch->settlement_mode ?? 'commission';
-        $unitBuyingPrice = $batch->buying_price ?? '0.00';
-        $commissionRate = $batch->commission_rate ?? '0.00';
-        $payableAmount = \App\Support\Decimal::money($batch->settled_payable_amount ?? '0');
-        $settlementNotes = $batch->settlement_notes ?? null;
-    }
+    $settledTime = ($summary['settled_at'] ?? now())->copy()->timezone($tz);
+    $farmerModel = $summary['farmer'] ?? null;
+    $productModel = $summary['product'] ?? null;
+    $unitSymbol = $productModel?->unit?->symbol ?? '';
+    $completedItems = collect($summary['items'] ?? [])
+        ->filter(fn ($si) => $si->sale && $si->sale->status === 'completed')
+        ->sortBy('id')
+        ->values();
+    $refLabel = 'UNWEIGHED-' . ($farmerModel?->id ?? '0') . '-' . ($productModel?->id ?? '0');
+    $settlerName = strtoupper($summary['settled_by']?->name ?? auth()->user()?->name ?? 'ADMIN');
+    $settlementMode = $summary['settlement_mode'] ?? 'commission';
+    $unitBuyingPrice = $summary['unit_buying_price'] ?? '0.00';
+    $commissionRate = $summary['commission_rate'] ?? '0.00';
+    $payableAmount = \App\Support\Decimal::money($summary['payable_amount'] ?? '0');
+    $settlementNotes = $summary['notes'] ?? null;
 
     $soldQty = \App\Support\Decimal::sum($completedItems->pluck('quantity'), 3);
     $grossSales = \App\Support\Decimal::sum($completedItems->pluck('line_total'), 2);

@@ -7,7 +7,6 @@ use App\Models\Expense;
 use App\Models\Farmer;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Models\StockReceivingItem;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
@@ -56,27 +55,59 @@ class ReportIndex extends Component
             : '0.0';
         $pendingConsignmentSales = Decimal::money(
             SaleItem::whereIn('sale_id', $completedSaleIds)
-                ->where(function ($q) {
-                    $q->where(fn ($sub) => $sub->where('sale_type', 'unweighed')->where('settlement_status', 'open'))
-                      ->orWhereHas('batch', fn ($sub) => $sub->where('intake_mode', 'unweighed')->where('settlement_status', 'open'));
-                })
+                ->where('settlement_status', 'open')
                 ->sum('line_total')
         );
 
-        $allBatches = StockReceivingItem::with(['product.unit', 'farmer'])->get();
-        $totalStockUnits = Decimal::sum($allBatches->pluck('remaining_quantity'), 3);
+        $periodItems = SaleItem::query()
+            ->with(['farmer', 'product.unit', 'sale'])
+            ->whereIn('sale_id', $completedSaleIds)
+            ->get();
 
-        $stockCostValuation = Decimal::zero(2);
-        $stockRetailValuation = Decimal::zero(2);
-        foreach ($allBatches as $batch) {
-            $rem = $batch->remaining_quantity;
-            $stockCostValuation = Decimal::add($stockCostValuation, Decimal::mul($rem, $batch->buying_price, 2), 2);
-            $stockRetailValuation = Decimal::add($stockRetailValuation, Decimal::mul($rem, $batch->selling_price, 2), 2);
-        }
+        $productSalesSummary = $periodItems
+            ->groupBy('product_id')
+            ->map(function ($rows) {
+                $first = $rows->first();
+                $qty = Decimal::sum($rows->pluck('quantity'), 3);
+                $salesVal = Decimal::sum($rows->pluck('line_total'), 2);
+                $avgPrice = Decimal::gt($qty, '0.000', 3) ? Decimal::div($salesVal, $qty, 2) : '0.00';
 
-        $lowStockBatches = $allBatches->filter(fn ($b) => !$b->isUnweighed() && Decimal::gt($b->remaining_quantity, '0.000', 3) && Decimal::lte($b->remaining_quantity, '5.000', 3));
+                return [
+                    'product_name' => $first->product?->name ?? 'N/A',
+                    'unit' => $first->product?->unit?->symbol ?? '',
+                    'suppliers_count' => $rows->pluck('farmer_id')->unique()->count(),
+                    'sold_qty' => $qty,
+                    'avg_price' => $avgPrice,
+                    'sales_total' => $salesVal,
+                    'commission_total' => Decimal::sum($rows->pluck('commission_amount'), 2),
+                ];
+            })
+            ->values();
 
-        $farmers = Farmer::with(['ledgerEntries', 'batches', 'payments'])->get();
+        $supplierProductSummary = $periodItems
+            ->groupBy(fn ($si) => $si->farmer_id . '-' . $si->product_id . '-' . $si->settlement_status)
+            ->map(function ($rows) {
+                $first = $rows->first();
+                return [
+                    'farmer_id' => $first->farmer_id,
+                    'farmer_name' => $first->farmer?->name ?? 'N/A',
+                    'product_name' => $first->product?->name ?? 'N/A',
+                    'unit' => $first->product?->unit?->symbol ?? '',
+                    'sold_qty' => Decimal::sum($rows->pluck('quantity'), 3),
+                    'sales_total' => Decimal::sum($rows->pluck('line_total'), 2),
+                    'commission_rate' => $first->settlement_status === 'settled' ? ($first->commission_rate ?? '0.00') : null,
+                    'commission_amount' => Decimal::sum($rows->pluck('commission_amount'), 2),
+                    'payable_amount' => Decimal::sum($rows->pluck('payable_amount'), 2),
+                    'settlement_status' => $first->settlement_status,
+                ];
+            })
+            ->values();
+
+        $totalSoldQty = Decimal::sum($periodItems->pluck('quantity'), 3);
+        $totalSettledCommission = Decimal::sum($periodItems->pluck('commission_amount'), 2);
+        $totalSettledPayable = Decimal::sum($periodItems->pluck('payable_amount'), 2);
+
+        $farmers = Farmer::with(['ledgerEntries', 'payments'])->get();
         $totalFarmerDelivered = Decimal::sum($farmers->map(fn ($f) => $f->total_received), 2);
         $totalFarmerPaid = Decimal::sum($farmers->map(fn ($f) => $f->total_paid), 2);
         $totalFarmerPayable = Decimal::sum($farmers->map(fn ($f) => $f->balance), 2);
@@ -99,10 +130,9 @@ class ReportIndex extends Component
         return view('livewire.reports.report-index', compact(
             'totalRevenue', 'totalSubtotal', 'totalDiscounts', 'invoiceCount', 'cogs', 'grossProfit', 'profitMargin',
             'pendingConsignmentSales', 'completedSales', 'voidedSales',
-            'allBatches', 'totalStockUnits', 'stockCostValuation', 'stockRetailValuation', 'lowStockBatches',
+            'productSalesSummary', 'supplierProductSummary', 'totalSoldQty', 'totalSettledCommission', 'totalSettledPayable',
             'farmers', 'totalFarmerDelivered', 'totalFarmerPaid', 'totalFarmerPayable',
-            'periodExpenses', 'netOperatingProfit',
-            'auditLogs'
+            'periodExpenses', 'netOperatingProfit', 'auditLogs'
         ))->layout('layouts.app');
     }
 }

@@ -5,7 +5,7 @@ namespace App\Livewire\Credit;
 use App\Models\Customer;
 use App\Models\Farmer;
 use App\Models\Sale;
-use App\Models\StockReceiving;
+use App\Models\SaleItem;
 use App\Services\CustomerPaymentService;
 use App\Services\FarmerPaymentService;
 use App\Support\Decimal;
@@ -210,15 +210,28 @@ class CreditManagement extends Component
             2
         );
 
-        $creditGrns = StockReceiving::with(['items.farmer'])
-            ->where(function ($q) {
-                $q->whereIn('purchase_type', ['credit', 'partial'])
-                    ->orWhere(fn ($sub) => $sub->where('purchase_type', 'consignment')->where('balance_amount', '>', 0));
+        $openUnweighedSales = SaleItem::with(['farmer', 'product.unit', 'sale'])
+            ->where('settlement_status', 'open')
+            ->whereHas('sale', fn ($q) => $q->where('status', 'completed'))
+            ->when($term !== '', fn ($q) => $q->where(fn ($sub) => $sub
+                ->whereHas('farmer', fn ($f) => $f->where('name', 'like', "%{$term}%"))
+                ->orWhereHas('product', fn ($p) => $p->where('name', 'like', "%{$term}%"))
+                ->orWhereHas('sale', fn ($s) => $s->where('invoice_no', 'like', "%{$term}%"))))
+            ->get()
+            ->groupBy(fn ($si) => $si->farmer_id . '-' . $si->product_id)
+            ->map(function ($rows) {
+                $first = $rows->first();
+                return [
+                    'farmer_id' => $first->farmer_id,
+                    'farmer_name' => $first->farmer?->name ?? 'N/A',
+                    'product_name' => $first->product?->name ?? 'N/A',
+                    'unit' => $first->product?->unit?->symbol ?? '',
+                    'sold_qty' => Decimal::sum($rows->pluck('quantity'), 3),
+                    'gross_sales' => Decimal::sum($rows->pluck('line_total'), 2),
+                    'invoices_count' => $rows->pluck('sale_id')->unique()->count(),
+                ];
             })
-            ->when($term !== '', fn ($q) => $q->where('reference_no', 'like', "%{$term}%")->orWhere('notes', 'like', "%{$term}%"))
-            ->latest('received_at')
-            ->take(25)
-            ->get();
+            ->values();
 
         return view('livewire.credit.credit-management', compact(
             'customersWithBalance',
@@ -226,7 +239,7 @@ class CreditManagement extends Component
             'openCreditSales',
             'farmersWithBalance',
             'totalPayable',
-            'creditGrns'
+            'openUnweighedSales'
         ))->layout('layouts.app');
     }
 }

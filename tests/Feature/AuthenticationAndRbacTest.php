@@ -78,8 +78,7 @@ class AuthenticationAndRbacTest extends TestCase
         $this->actingAs($cashier)->get('/farmers')->assertStatus(403);
         $this->actingAs($cashier)->get('/farmer-payments')->assertStatus(403);
         $this->actingAs($cashier)->get('/products')->assertStatus(403);
-        $this->actingAs($cashier)->get('/stock/receivings')->assertStatus(403);
-        $this->actingAs($cashier)->get('/stock/adjustments')->assertStatus(403);
+        $this->actingAs($cashier)->get('/stock/consignments')->assertStatus(403);
         $this->actingAs($cashier)->get('/expenses')->assertStatus(403);
         $this->actingAs($cashier)->get('/reports')->assertStatus(403);
         $this->actingAs($cashier)->get('/users')->assertStatus(403);

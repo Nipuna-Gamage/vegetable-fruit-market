@@ -14,7 +14,7 @@ class ReportExportController
         abort_unless(Auth::user()?->can('export reports'), 403);
 
         $validated = $request->validate([
-            'tab' => 'required|in:sales,inventory,farmers,pnl,cashbook,audit',
+            'tab' => 'required|in:sales,products,suppliers_sales,farmers,pnl,cashbook,audit',
             'from' => 'nullable|date',
             'to' => 'nullable|date',
         ]);
@@ -36,7 +36,7 @@ class ReportExportController
         abort_unless(Auth::user()?->can('export reports'), 403);
 
         $validated = $request->validate([
-            'tab' => 'required|in:sales,inventory,farmers,pnl,cashbook,audit',
+            'tab' => 'required|in:sales,products,suppliers_sales,farmers,pnl,cashbook,audit',
             'from' => 'nullable|date',
             'to' => 'nullable|date',
         ]);

@@ -7,15 +7,17 @@
         <div class="flex flex-wrap gap-2">
             @can('manage pos')
             <a href="{{ route('pos') }}" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-500 transition">
-                + POS බිල්පත්
+                + බිල්පත් / POS
             </a>
-            <a href="{{ route('pos.unweighed') }}" class="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-500 transition">
-                🧺 නොමැන්න POS
+            @endcan
+            @can('manage farmers')
+            <a href="{{ route('farmers.index') }}" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-700 transition">
+                🧑‍🌾 සැපයුම්කරුවන්
             </a>
             @endcan
             @can('manage stock')
-            <a href="{{ route('stock.receivings.create') }}" class="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-slate-700 transition">
-                + තොග ලබාගන්න (GRN)
+            <a href="{{ route('stock.consignments') }}" class="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-500 transition">
+                📋 නොමැන්න විකුණුම් / කොමිස්
             </a>
             @endcan
         </div>
@@ -30,12 +32,12 @@
         </div>
 
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium text-slate-500">අද දළ ලාභය (Est.)</p>
+            <p class="text-xs font-medium text-slate-500">අද දළ ආදායම් / කොමිස් (Est.)</p>
             <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($todayGrossProfit, 2) }}</p>
             @if(\App\Support\Decimal::gt($todayPendingConsignmentRevenue ?? '0', '0.00', 2))
                 <p class="text-[11px] text-amber-700 font-medium mt-1">නොපියවූ නොමැන්න විකුණුම් Rs {{ \App\Support\Decimal::format($todayPendingConsignmentRevenue, 2) }} ඇතුළත්ය</p>
             @else
-                <p class="text-xs text-emerald-600 font-medium mt-1">විකුණුම් හා ගැනුම් වෙනස</p>
+                <p class="text-xs text-emerald-600 font-medium mt-1">පියවීමෙන් පසු කොමිස් ආදායම</p>
             @endif
         </div>
 
@@ -52,50 +54,55 @@
         </a>
 
         <a href="{{ route('credits.index', ['tab' => 'payables']) }}" class="block rounded-xl bg-white p-5 shadow-sm border border-amber-200 hover:border-amber-400 transition">
-            <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ණය (ණයට ගත්)</p>
+            <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ශේෂය (සැපයුම්කරුවන්)</p>
             <p class="mt-2 text-2xl font-bold text-amber-700">Rs {{ \App\Support\Decimal::format($totalFarmerBalance, 2) }}</p>
-            <p class="text-xs text-slate-400 mt-1">සක්‍රීය ගොවීන් {{ $activeFarmersCount }}</p>
+            <p class="text-xs text-slate-400 mt-1">සක්‍රීය සැපයුම්කරුවන් {{ $activeFarmersCount }}</p>
         </a>
     </div>
 
     <!-- Main Dashboard Grid -->
     <div class="grid gap-6 lg:grid-cols-2">
-        <!-- Low Stock Batches -->
-        <section class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-base font-bold text-slate-800">⚠️ අඩු තොග ඇති Batch (10 හෝ ඊට අඩු)</h2>
-                <a href="{{ route('stock.receivings.create') }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800">තව ලබාගන්න</a>
+        <!-- Open Unweighed Supplier Sales -->
+        @can('manage stock')
+        <section class="rounded-xl bg-white p-5 shadow-sm border border-amber-200">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800">🧺 පියවීමට ඇති නොමැන්න විකුණුම් ({{ $openConsignmentsCount }})</h2>
+                    <p class="text-xs text-slate-500">සැපයුම්කරුවන්ගේ විකුණුම් ප්‍රමාණය හා කොමිස් ගණනය කර පියවීමට</p>
+                </div>
+                <a href="{{ route('stock.consignments') }}" class="text-xs font-semibold text-amber-700 hover:text-amber-900 underline">
+                    පියවීම් පිටුවට යන්න →
+                </a>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 border-b text-slate-500 font-semibold">
                         <tr>
-                            <th class="p-2.5">Batch #</th>
+                            <th class="p-2.5">සැපයුම්කරු</th>
                             <th class="p-2.5">භාණ්ඩය</th>
-                            <th class="p-2.5">ගොවියා</th>
-                            <th class="p-2.5 text-right">ඉතිරි තොගය</th>
+                            <th class="p-2.5 text-right">විකුණූ ප්‍රමාණය</th>
+                            <th class="p-2.5 text-right">විකුණුම් එකතුව</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @forelse($lowStockBatches as $batch)
-                            <tr class="hover:bg-slate-50">
-                                <td class="p-2.5 font-mono font-semibold">#{{ $batch->id }}</td>
-                                <td class="p-2.5 font-medium text-slate-800">{{ $batch->product->name }}</td>
-                                <td class="p-2.5 text-slate-600">{{ $batch->farmer->name }}</td>
-                                <td class="p-2.5 text-right font-bold text-amber-600">
-                                    {{ $batch->remaining_quantity }} {{ $batch->product->unit->symbol ?? '' }}
-                                </td>
+                        @forelse($openConsignments as $cb)
+                            <tr class="hover:bg-amber-50/40">
+                                <td class="p-2.5 font-medium text-slate-800">{{ $cb['farmer'] }}</td>
+                                <td class="p-2.5 text-slate-700">{{ $cb['product'] }}</td>
+                                <td class="p-2.5 text-right font-semibold">{{ $cb['qty'] }} {{ $cb['unit'] }}</td>
+                                <td class="p-2.5 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($cb['gross'], 2) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="p-4 text-center text-slate-400">සියලුම සක්‍රීය තොග ප්‍රමාණවත් මට්ටමේ පවතී.</td></tr>
+                            <tr><td colspan="4" class="p-4 text-center text-slate-400">දැනට පියවීමට ඇති විවෘත නොමැන්න විකුණුම් නොමැත.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
         </section>
+        @endcan
 
         <!-- Recent Sales -->
-        <section class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
+        <section class="rounded-xl bg-white p-5 shadow-sm border border-slate-200 {{ auth()->user()?->can('manage stock') ? '' : 'lg:col-span-2' }}">
             <div class="flex justify-between items-center mb-4">
                 <h2 class="text-base font-bold text-slate-800">මෑත කාලීන විකුණුම්</h2>
                 <a href="{{ route('sales.index') }}" class="text-xs font-semibold text-emerald-600 hover:text-emerald-800">සියල්ල බලන්න</a>
@@ -130,45 +137,4 @@
             </div>
         </section>
     </div>
-
-    @can('manage stock')
-    <!-- Open Unweighed Consignments -->
-    <section class="rounded-xl bg-white p-5 shadow-sm border border-amber-200">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
-            <div>
-                <h2 class="text-base font-bold text-slate-800">🧺 විකිණෙමින් පවතින නොමැන්න තොග (Open Consignments: {{ $openConsignmentsCount }})</h2>
-                <p class="text-xs text-slate-500">වෙළෙන්දෝ ගෙනා තොග විකුණා අවසන් වූ පසු ගණනය කර පියවීමට පිවිසෙන්න</p>
-            </div>
-            <a href="{{ route('stock.consignments') }}" class="text-xs font-semibold text-amber-700 hover:text-amber-900 underline">
-                පියවීම් පිටුවට යන්න →
-            </a>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 border-b text-slate-500 font-semibold">
-                    <tr>
-                        <th class="p-2.5">වර්ගය</th>
-                        <th class="p-2.5">වෙළෙන්දා / සැපයුම්කරු</th>
-                        <th class="p-2.5">භාණ්ඩය</th>
-                        <th class="p-2.5 text-right">මෙතෙක් විකුණූ ප්‍රමාණය</th>
-                        <th class="p-2.5 text-right">මෙතෙක් විකුණුම් එකතුව</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse($openConsignments as $cb)
-                        <tr class="hover:bg-amber-50/40">
-                            <td class="p-2.5 font-mono font-semibold">{{ $cb['ref'] }}</td>
-                            <td class="p-2.5 font-medium text-slate-800">{{ $cb['farmer'] }}</td>
-                            <td class="p-2.5 text-slate-700">{{ $cb['product'] }}</td>
-                            <td class="p-2.5 text-right font-semibold">{{ $cb['qty'] }} {{ $cb['unit'] }}</td>
-                            <td class="p-2.5 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($cb['gross'], 2) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="5" class="p-4 text-center text-slate-400">දැනට විවෘත නොමැන්න විකුණුම් කිසිවක් නොමැත.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
-    @endcan
 </div>

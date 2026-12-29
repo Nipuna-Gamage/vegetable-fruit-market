@@ -9,7 +9,6 @@ use App\Models\Farmer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Models\StockReceivingItem;
 use App\Services\SalesService;
 use App\Support\Decimal;
 use Illuminate\Support\Facades\Auth;
@@ -18,13 +17,11 @@ use Livewire\Component;
 
 class CreateSale extends Component
 {
-    public string $posMode = 'weighed';
     public string $search = '';
     public ?int $selectedCategoryId = null;
     public string $farmerSearch = '';
     public ?int $selectedProductId = null;
     public ?int $selectedFarmerId = null;
-    public ?int $selectedBatchId = null;
     public string $entryQuantity = '1.000';
     public string $entryUnitPrice = '0.00';
     /** @var array<int, int> */
@@ -54,64 +51,10 @@ class CreateSale extends Component
     {
         abort_unless(Auth::user()?->can('manage pos'), 403, 'Unauthorized to access POS.');
         $this->recentProductIds = array_values(array_map('intval', (array) session('pos_recent_product_ids', [])));
-        if (request()->routeIs('pos.unweighed') || request()->query('mode') === 'unweighed') {
-            $this->posMode = 'unweighed';
-        } elseif (request()->query('mode') === 'credit') {
+        if (request()->query('mode') === 'credit') {
             $this->paymentMethod = 'credit';
             $this->paidAmount = '0.00';
         }
-    }
-
-    public function setPosMode(string $mode): void
-    {
-        abort_unless(Auth::user()?->can('manage pos'), 403);
-        $this->posMode = in_array($mode, ['weighed', 'unweighed'], true) ? $mode : 'weighed';
-        $this->resetSelection();
-        $this->dispatch('pos-focus-search');
-    }
-
-    public function addBatch(int $batchId): void
-    {
-        abort_unless(Auth::user()?->can('manage pos'), 403);
-
-        $batch = StockReceivingItem::with(['product.unit', 'farmer'])->findOrFail($batchId);
-        $isUnweighed = $batch->isUnweighed();
-
-        if ($isUnweighed && $batch->settlement_status !== 'open') {
-            $this->addError('cart', "Unweighed batch #{$batch->id} is already settled.");
-            return;
-        }
-
-        $available = $batch->remaining_quantity;
-        if (!$isUnweighed && !Decimal::gt($available, '0.000', 3)) {
-            $this->addError('cart', "Batch #{$batch->id} is out of stock.");
-            return;
-        }
-
-        $key = (string) $batch->id;
-        if (isset($this->cart[$key])) {
-            $currentQty = Decimal::qty($this->cart[$key]['quantity']);
-            $nextQty = Decimal::add($currentQty, '1.000', 3);
-            if ($isUnweighed || Decimal::lte($nextQty, $available, 3)) {
-                $this->cart[$key]['quantity'] = $nextQty;
-            } else {
-                $this->addError('cart', "Cannot add more. Available in batch #{$batch->id} is {$available}.");
-            }
-        } else {
-            $this->cart[$key] = [
-                'batch_id' => $batch->id,
-                'product' => $batch->product->name,
-                'unit' => $batch->product->unit->symbol ?? '',
-                'farmer' => $batch->farmer->name,
-                'is_unweighed' => $isUnweighed,
-                'available' => $isUnweighed ? null : $available,
-                'quantity' => $isUnweighed ? '1.000' : (Decimal::lte('1.000', $available, 3) ? '1.000' : $available),
-                'unit_price' => Decimal::money($batch->selling_price),
-            ];
-        }
-
-        $this->search = '';
-        $this->updatePaidAmount();
     }
 
     public function clearSearch(): void
@@ -133,7 +76,6 @@ class CreateSale extends Component
         $product = Product::where('is_active', true)->findOrFail($productId);
         $this->selectedProductId = $product->id;
         $this->selectedFarmerId = null;
-        $this->selectedBatchId = null;
         $this->farmerSearch = '';
         $this->entryQuantity = '1.000';
         $this->entryUnitPrice = '0.00';
@@ -167,59 +109,33 @@ class CreateSale extends Component
             return;
         }
 
-        if ($this->posMode === 'unweighed') {
-            $farmer = Farmer::where('is_active', true)
-                ->whereHas('suppliedProducts', fn ($q) => $q->where('products.id', $this->selectedProductId))
-                ->find($farmerId);
+        $farmer = Farmer::where('is_active', true)
+            ->whereHas('suppliedProducts', fn ($q) => $q->where('products.id', $this->selectedProductId))
+            ->find($farmerId);
 
-            if (!$farmer) {
-                $this->addError('cart', 'තෝරාගත් සැපයුම්කරු මෙම නොමැන්න භාණ්ඩය සඳහා සක්‍රීය නොවේ.');
-                return;
-            }
+        if (!$farmer) {
+            $this->addError('cart', 'තෝරාගත් සැපයුම්කරු මෙම භාණ්ඩය සඳහා සක්‍රීය නොවේ.');
+            return;
+        }
 
-            $this->selectedFarmerId = $farmer->id;
-            $this->selectedBatchId = null;
-            $this->entryQuantity = '1.000';
+        $this->selectedFarmerId = $farmer->id;
+        $this->entryQuantity = '1.000';
 
+        $latestPrice = SaleItem::query()
+            ->where('farmer_id', $farmer->id)
+            ->where('product_id', $this->selectedProductId)
+            ->latest('id')
+            ->value('unit_price');
+
+        if (!$latestPrice) {
             $latestPrice = SaleItem::query()
-                ->where('farmer_id', $farmer->id)
                 ->where('product_id', $this->selectedProductId)
-                ->where('sale_type', 'unweighed')
                 ->latest('id')
                 ->value('unit_price');
-
-            if (!$latestPrice) {
-                $latestPrice = StockReceivingItem::query()
-                    ->where('product_id', $this->selectedProductId)
-                    ->where('selling_price', '>', 0)
-                    ->latest('id')
-                    ->value('selling_price');
-            }
-
-            $this->entryUnitPrice = $latestPrice ? Decimal::money($latestPrice) : '0.00';
-            $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
-            $this->dispatch('pos-focus-qty');
-            return;
         }
 
-        $batches = StockReceivingItem::query()
-            ->with(['product.unit', 'farmer', 'receiving'])
-            ->where('product_id', $this->selectedProductId)
-            ->where('farmer_id', $farmerId)
-            ->where('intake_mode', '!=', 'unweighed')
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (StockReceivingItem $b) => $b->isAvailableForPos())
-            ->values();
-
-        if ($batches->isEmpty()) {
-            $this->addError('cart', 'තෝරාගත් වෙළෙන්දා සතුව මෙම භාණ්ඩයෙන් දැනට තොග නොමැත.');
-            return;
-        }
-
-        $this->selectedFarmerId = $farmerId;
+        $this->entryUnitPrice = $latestPrice ? Decimal::money($latestPrice) : '0.00';
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
-        $this->selectBatch($batches->first()->id);
         $this->dispatch('pos-focus-qty');
     }
 
@@ -227,70 +143,17 @@ class CreateSale extends Component
     {
         abort_unless(Auth::user()?->can('manage pos'), 403);
         $this->selectedFarmerId = null;
-        $this->selectedBatchId = null;
         $this->entryQuantity = '1.000';
         $this->entryUnitPrice = '0.00';
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
         $this->dispatch('pos-focus-farmer');
     }
 
-    public function selectBatch(int $batchId): void
-    {
-        abort_unless(Auth::user()?->can('manage pos'), 403);
-
-        $batch = StockReceivingItem::with(['product.unit', 'farmer'])->findOrFail($batchId);
-
-        if ($batch->product_id !== $this->selectedProductId || $batch->farmer_id !== $this->selectedFarmerId) {
-            $this->addError('cart', 'තෝරාගත් Batch එක අදාළ භාණ්ඩය හෝ වෙළෙන්දා සමඟ නොගැළපේ.');
-            return;
-        }
-
-        if (!$batch->isAvailableForPos()) {
-            $this->addError('cart', "Batch #{$batch->id} හි දැනට තොග නොමැත.");
-            return;
-        }
-
-        $this->selectedBatchId = $batch->id;
-        $this->entryUnitPrice = Decimal::money($batch->selling_price);
-        $this->entryQuantity = $batch->isUnweighed()
-            ? '1.000'
-            : (Decimal::lte('1.000', $batch->remaining_quantity, 3) ? '1.000' : $batch->remaining_quantity);
-        $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
-        $this->dispatch('pos-focus-qty');
-    }
-
     public function setQuickQuantity(string $qty): void
     {
         abort_unless(Auth::user()?->can('manage pos'), 403);
         $this->entryQuantity = Decimal::qty($qty);
-        $this->updatedEntryQuantity();
         $this->dispatch('pos-focus-qty');
-    }
-
-    public function updatedEntryQuantity(): void
-    {
-        $this->resetErrorBag('entryQuantity');
-        if (!$this->selectedBatchId) {
-            return;
-        }
-
-        $qty = is_numeric($this->entryQuantity) ? Decimal::qty($this->entryQuantity) : '0.000';
-        if (!Decimal::gt($qty, '0.000', 3)) {
-            return;
-        }
-
-        $batch = StockReceivingItem::find($this->selectedBatchId);
-        if (!$batch || $batch->isUnweighed()) {
-            return;
-        }
-
-        $existingQty = isset($this->cart[(string) $batch->id])
-            ? Decimal::qty($this->cart[(string) $batch->id]['quantity'])
-            : '0.000';
-        $available = $batch->remaining_quantity;
-        if (Decimal::gt(Decimal::add($existingQty, $qty, 3), $available, 3)) {
-            $this->addError('entryQuantity', "පවතින තොගය ({$available}) ඉක්මවයි.");
-        }
     }
 
     public function setQuickCash(string $amount): void
@@ -303,70 +166,18 @@ class CreateSale extends Component
     {
         abort_unless(Auth::user()?->can('manage pos'), 403);
 
-        if ($this->posMode === 'unweighed') {
-            if (!$this->selectedProductId || !$this->selectedFarmerId) {
-                $this->addError('cart', 'කරුණාකර භාණ්ඩය සහ සැපයුම්කරු තෝරාගන්න.');
-                return;
-            }
-
-            $product = Product::with('unit')->where('is_active', true)->findOrFail($this->selectedProductId);
-            $farmer = Farmer::where('is_active', true)
-                ->whereHas('suppliedProducts', fn ($q) => $q->where('products.id', $product->id))
-                ->find($this->selectedFarmerId);
-
-            if (!$farmer) {
-                $this->addError('cart', 'තෝරාගත් සැපයුම්කරු මෙම භාණ්ඩය සඳහා සක්‍රීය නොවේ.');
-                return;
-            }
-
-            $qty = is_numeric($this->entryQuantity) ? Decimal::qty($this->entryQuantity) : '0.000';
-            if (!Decimal::gt($qty, '0.000', 3)) {
-                $this->addError('entryQuantity', 'වලංගු විකුණුම් ප්‍රමාණයක් (0 ට වැඩි) ඇතුළත් කරන්න.');
-                return;
-            }
-
-            $unitPrice = is_numeric($this->entryUnitPrice) ? Decimal::money($this->entryUnitPrice) : '0.00';
-            if (!Decimal::gt($unitPrice, '0.00', 2)) {
-                $this->addError('entryUnitPrice', 'වලංගු විකුණුම් මිලක් (Rs > 0) ඇතුළත් කරන්න.');
-                return;
-            }
-
-            $key = 'unweighed_' . $farmer->id . '_' . $product->id;
-            if (isset($this->cart[$key])) {
-                $this->cart[$key]['quantity'] = Decimal::add($this->cart[$key]['quantity'], $qty, 3);
-                $this->cart[$key]['unit_price'] = $unitPrice;
-            } else {
-                $this->cart[$key] = [
-                    'sale_type' => 'unweighed',
-                    'batch_id' => null,
-                    'farmer_id' => $farmer->id,
-                    'product_id' => $product->id,
-                    'product' => $product->name,
-                    'unit' => $product->unit->symbol ?? '',
-                    'farmer' => $farmer->name,
-                    'is_unweighed' => true,
-                    'available' => null,
-                    'quantity' => $qty,
-                    'unit_price' => $unitPrice,
-                ];
-            }
-
-            $this->updatePaidAmount();
-            $this->resetSelection();
-            session()->flash('cart_added', "{$product->name} ({$farmer->name} - {$qty} {$product->unit?->symbol}) බිල්පතට එක් කෙරිණි.");
-            $this->dispatch('pos-focus-search');
+        if (!$this->selectedProductId || !$this->selectedFarmerId) {
+            $this->addError('cart', 'කරුණාකර භාණ්ඩය සහ සැපයුම්කරු තෝරාගන්න.');
             return;
         }
 
-        if (!$this->selectedProductId || !$this->selectedFarmerId || !$this->selectedBatchId) {
-            $this->addError('cart', 'කරුණාකර භාණ්ඩය, වෙළෙන්දා සහ Batch එක තෝරාගන්න.');
-            return;
-        }
+        $product = Product::with('unit')->where('is_active', true)->findOrFail($this->selectedProductId);
+        $farmer = Farmer::where('is_active', true)
+            ->whereHas('suppliedProducts', fn ($q) => $q->where('products.id', $product->id))
+            ->find($this->selectedFarmerId);
 
-        $batch = StockReceivingItem::with(['product.unit', 'farmer'])->findOrFail($this->selectedBatchId);
-
-        if ($batch->product_id !== $this->selectedProductId || $batch->farmer_id !== $this->selectedFarmerId) {
-            $this->addError('cart', 'තෝරාගත් Batch එක වලංගු නොවේ.');
+        if (!$farmer) {
+            $this->addError('cart', 'තෝරාගත් සැපයුම්කරු මෙම භාණ්ඩය සඳහා සක්‍රීය නොවේ.');
             return;
         }
 
@@ -376,50 +187,23 @@ class CreateSale extends Component
             return;
         }
 
-        $isUnweighed = $batch->isUnweighed();
-        if ($isUnweighed) {
-            if ($batch->settlement_status !== 'open') {
-                $this->addError('cart', "Unweighed batch #{$batch->id} is already settled.");
-                return;
-            }
-        } else {
-            $available = $batch->remaining_quantity;
-            $key = (string) $batch->id;
-            $existingQty = isset($this->cart[$key])
-                ? Decimal::qty($this->cart[$key]['quantity'])
-                : '0.000';
-            $totalRequested = Decimal::add($existingQty, $qty, 3);
-
-            if (Decimal::gt($totalRequested, $available, 3)) {
-                $this->addError('entryQuantity', "පවතින තොගය ({$available}) ඉක්මවා විකිණිය නොහැක.");
-                return;
-            }
-        }
-
-        $canEditPrice = $isUnweighed || Auth::user()?->can('override pos price');
-        $unitPrice = ($canEditPrice && is_numeric($this->entryUnitPrice))
-            ? Decimal::money($this->entryUnitPrice)
-            : Decimal::money($batch->selling_price);
-
+        $unitPrice = is_numeric($this->entryUnitPrice) ? Decimal::money($this->entryUnitPrice) : '0.00';
         if (!Decimal::gt($unitPrice, '0.00', 2)) {
             $this->addError('entryUnitPrice', 'වලංගු විකුණුම් මිලක් (Rs > 0) ඇතුළත් කරන්න.');
             return;
         }
 
-        $key = (string) $batch->id;
+        $key = $farmer->id . '_' . $product->id;
         if (isset($this->cart[$key])) {
             $this->cart[$key]['quantity'] = Decimal::add($this->cart[$key]['quantity'], $qty, 3);
-            if ($canEditPrice) {
-                $this->cart[$key]['unit_price'] = $unitPrice;
-            }
+            $this->cart[$key]['unit_price'] = $unitPrice;
         } else {
             $this->cart[$key] = [
-                'batch_id' => $batch->id,
-                'product' => $batch->product->name,
-                'unit' => $batch->product->unit->symbol ?? '',
-                'farmer' => $batch->farmer->name,
-                'is_unweighed' => $isUnweighed,
-                'available' => $isUnweighed ? null : $batch->remaining_quantity,
+                'farmer_id' => $farmer->id,
+                'product_id' => $product->id,
+                'product' => $product->name,
+                'unit' => $product->unit->symbol ?? '',
+                'farmer' => $farmer->name,
                 'quantity' => $qty,
                 'unit_price' => $unitPrice,
             ];
@@ -427,7 +211,7 @@ class CreateSale extends Component
 
         $this->updatePaidAmount();
         $this->resetSelection();
-        session()->flash('cart_added', "{$batch->product->name} ({$qty} {$batch->product->unit?->symbol}) බිල්පතට එක් කෙරිණි.");
+        session()->flash('cart_added', "{$product->name} ({$farmer->name} - {$qty} {$product->unit?->symbol}) බිල්පතට එක් කෙරිණි.");
         $this->dispatch('pos-focus-search');
     }
 
@@ -446,7 +230,6 @@ class CreateSale extends Component
     {
         $this->selectedProductId = null;
         $this->selectedFarmerId = null;
-        $this->selectedBatchId = null;
         $this->farmerSearch = '';
         $this->entryQuantity = '1.000';
         $this->entryUnitPrice = '0.00';
@@ -454,7 +237,7 @@ class CreateSale extends Component
         $this->resetErrorBag(['cart', 'entryQuantity', 'entryUnitPrice']);
     }
 
-    public function removeBatch(string $key): void
+    public function removeLine(string $key): void
     {
         unset($this->cart[$key]);
         $this->updatePaidAmount();
@@ -551,68 +334,29 @@ class CreateSale extends Component
         ]);
 
         $discountDec = Decimal::money($this->discount);
-        $canOverridePrice = Auth::user()->can('override pos price');
         $items = [];
         $serverSubtotal = Decimal::zero(2);
 
         foreach ($this->cart as $line) {
             $qtyDec = Decimal::qty($line['quantity']);
-            $isUnweighedDirect = empty($line['batch_id']) && (($line['sale_type'] ?? '') === 'unweighed' || ($line['is_unweighed'] ?? false));
+            $farmer = Farmer::where('is_active', true)->find($line['farmer_id'] ?? 0);
+            $product = Product::where('is_active', true)->find($line['product_id'] ?? 0);
 
-            if ($isUnweighedDirect) {
-                $farmer = Farmer::where('is_active', true)->find($line['farmer_id'] ?? 0);
-                $product = Product::where('is_active', true)->find($line['product_id'] ?? 0);
-                if (!$farmer || !$product || !Decimal::gt($qtyDec, '0.000', 3)) {
-                    $this->addError('cart', ($line['product'] ?? 'Item') . ' සඳහා වලංගු සැපයුම්කරු හෝ ප්‍රමාණය ඇතුළත් කරන්න.');
-                    return;
-                }
-
-                $effectivePrice = Decimal::money($line['unit_price']);
-                if (!Decimal::gt($effectivePrice, '0.00', 2)) {
-                    $this->addError('cart', "{$product->name} ({$farmer->name}) සඳහා වලංගු විකුණුම් මිලක් ඇතුළත් කරන්න.");
-                    return;
-                }
-
-                $serverSubtotal = Decimal::add($serverSubtotal, Decimal::mul($qtyDec, $effectivePrice, 2), 2);
-                $items[] = [
-                    'sale_type' => 'unweighed',
-                    'farmer_id' => $farmer->id,
-                    'product_id' => $product->id,
-                    'quantity' => $qtyDec,
-                    'unit_price' => $effectivePrice,
-                ];
-                continue;
-            }
-
-            $batch = StockReceivingItem::find($line['batch_id']);
-            if (!$batch || !Decimal::gt($qtyDec, '0.000', 3)) {
-                $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) invalid quantity.");
+            if (!$farmer || !$product || !Decimal::gt($qtyDec, '0.000', 3)) {
+                $this->addError('cart', ($line['product'] ?? 'Item') . ' සඳහා වලංගු සැපයුම්කරු හෝ ප්‍රමාණය ඇතුළත් කරන්න.');
                 return;
             }
 
-            if ($batch->isUnweighed()) {
-                if ($batch->settlement_status !== 'open') {
-                    $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) is already settled and closed.");
-                    return;
-                }
-            } elseif (Decimal::gt($qtyDec, $batch->remaining_quantity, 3)) {
-                $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) does not have {$qtyDec} available.");
-                return;
-            }
-
-            $effectivePrice = ($batch->isUnweighed() || $canOverridePrice)
-                ? Decimal::money($line['unit_price'])
-                : Decimal::money($batch->selling_price);
-
+            $effectivePrice = Decimal::money($line['unit_price']);
             if (!Decimal::gt($effectivePrice, '0.00', 2)) {
-                $this->addError('cart', "Batch #{$line['batch_id']} ({$line['product']}) සඳහා වලංගු විකුණුම් මිලක් ඇතුළත් කරන්න.");
+                $this->addError('cart', "{$product->name} ({$farmer->name}) සඳහා වලංගු විකුණුම් මිලක් ඇතුළත් කරන්න.");
                 return;
             }
 
             $serverSubtotal = Decimal::add($serverSubtotal, Decimal::mul($qtyDec, $effectivePrice, 2), 2);
             $items[] = [
-                'sale_type' => $batch->isUnweighed() ? 'unweighed' : 'weighed',
-                'batch_id' => $line['batch_id'],
+                'farmer_id' => $farmer->id,
+                'product_id' => $product->id,
                 'quantity' => $qtyDec,
                 'unit_price' => $effectivePrice,
             ];
@@ -720,7 +464,6 @@ class CreateSale extends Component
         $term = trim($this->search);
         $categories = Category::where('is_active', true)->orderBy('name')->get();
 
-        // Main product catalog query (NO farmer names loaded here for clean separation & fast SQL)
         $products = Product::query()
             ->where('is_active', true)
             ->when($term !== '', fn ($sub) => $sub->where(fn ($q) => $q->where('name', 'like', '%' . $term . '%')->orWhere('sku', 'like', '%' . $term . '%')))
@@ -730,7 +473,6 @@ class CreateSale extends Component
             ->limit(40)
             ->get();
 
-        // Quick-access recent & frequent products (only when not filtering by search text)
         $frequentProductIds = SaleItem::query()
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->where('sales.status', 'completed')
@@ -758,52 +500,23 @@ class CreateSale extends Component
                 ->values()
             : collect();
 
-        // Single aggregate availability query across visible + quick products (zero N+1)
         $allCatalogIds = $products->pluck('id')->merge($quickProducts->pluck('id'))->unique()->values()->all();
         $productAvailability = [];
         if (!empty($allCatalogIds)) {
-            if ($this->posMode === 'unweighed') {
-                $supplierCounts = DB::table('farmer_product')
-                    ->join('farmers', 'farmers.id', '=', 'farmer_product.farmer_id')
-                    ->whereIn('farmer_product.product_id', $allCatalogIds)
-                    ->where('farmers.is_active', true)
-                    ->selectRaw('farmer_product.product_id, COUNT(*) as supplier_count')
-                    ->groupBy('farmer_product.product_id')
-                    ->pluck('supplier_count', 'farmer_product.product_id');
+            $supplierCounts = DB::table('farmer_product')
+                ->join('farmers', 'farmers.id', '=', 'farmer_product.farmer_id')
+                ->whereIn('farmer_product.product_id', $allCatalogIds)
+                ->where('farmers.is_active', true)
+                ->selectRaw('farmer_product.product_id, COUNT(*) as supplier_count')
+                ->groupBy('farmer_product.product_id')
+                ->pluck('supplier_count', 'farmer_product.product_id');
 
-                foreach ($allCatalogIds as $pid) {
-                    $cnt = (int) ($supplierCounts[$pid] ?? 0);
-                    $productAvailability[(int) $pid] = [
-                        'has_stock' => $cnt > 0,
-                        'weighed_qty' => '0.000',
-                        'open_unweighed' => 0,
-                        'batch_count' => 0,
-                        'supplier_count' => $cnt,
-                    ];
-                }
-            } else {
-                $aggRows = StockReceivingItem::query()
-                    ->whereIn('product_id', $allCatalogIds)
-                    ->where('intake_mode', '!=', 'unweighed')
-                    ->selectRaw("
-                        product_id,
-                        SUM(GREATEST(0, quantity_received - quantity_sold - quantity_damaged - quantity_returned)) as weighed_qty,
-                        SUM(CASE WHEN (quantity_received - quantity_sold - quantity_damaged - quantity_returned) > 0 THEN 1 ELSE 0 END) as active_weighed_count
-                    ")
-                    ->groupBy('product_id')
-                    ->get();
-
-                foreach ($aggRows as $row) {
-                    $weighedQty = Decimal::qty($row->weighed_qty ?? '0');
-                    $activeWeighed = (int) ($row->active_weighed_count ?? 0);
-                    $productAvailability[(int) $row->product_id] = [
-                        'has_stock' => Decimal::gt($weighedQty, '0.000', 3),
-                        'weighed_qty' => $weighedQty,
-                        'open_unweighed' => 0,
-                        'batch_count' => $activeWeighed,
-                        'supplier_count' => 0,
-                    ];
-                }
+            foreach ($allCatalogIds as $pid) {
+                $cnt = (int) ($supplierCounts[$pid] ?? 0);
+                $productAvailability[(int) $pid] = [
+                    'has_suppliers' => $cnt > 0,
+                    'supplier_count' => $cnt,
+                ];
             }
         }
 
@@ -812,91 +525,21 @@ class CreateSale extends Component
             : null;
 
         $farmerOptions = collect();
-        $selectedFarmerBatches = collect();
-        $selectedBatch = null;
-        $selectedUnweighedFarmer = null;
+        $selectedSupplier = null;
 
         if ($selectedProduct) {
             $farmerTerm = trim($this->farmerSearch);
+            $farmerOptions = $selectedProduct->suppliers()
+                ->where('farmers.is_active', true)
+                ->when($farmerTerm !== '', fn ($q) => $q->where('farmers.name', 'like', '%' . $farmerTerm . '%'))
+                ->orderBy('farmers.name')
+                ->get();
 
-            if ($this->posMode === 'unweighed') {
-                $farmerOptions = $selectedProduct->suppliers()
+            if ($this->selectedFarmerId) {
+                $selectedSupplier = $selectedProduct->suppliers()
                     ->where('farmers.is_active', true)
-                    ->when($farmerTerm !== '', fn ($q) => $q->where('farmers.name', 'like', '%' . $farmerTerm . '%'))
-                    ->orderBy('farmers.name')
-                    ->get()
-                    ->map(fn (Farmer $supplier) => [
-                        'farmer' => $supplier,
-                        'batches' => collect(),
-                        'batch_count' => 0,
-                        'has_weighed' => false,
-                        'has_unweighed' => true,
-                        'total_available' => '0.000',
-                        'total_unweighed_sold' => '0.000',
-                        'min_price' => '0.00',
-                        'max_price' => '0.00',
-                    ])
-                    ->values();
-
-                if ($this->selectedFarmerId) {
-                    $selectedUnweighedFarmer = $selectedProduct->suppliers()
-                        ->where('farmers.is_active', true)
-                        ->where('farmers.id', $this->selectedFarmerId)
-                        ->first();
-                }
-            } else {
-                $productBatches = StockReceivingItem::query()
-                    ->with(['farmer', 'product.unit', 'receiving'])
-                    ->where('product_id', $selectedProduct->id)
-                    ->where('intake_mode', '!=', 'unweighed')
-                    ->orderBy('id')
-                    ->get()
-                    ->filter(fn (StockReceivingItem $b) => $b->isAvailableForPos())
-                    ->values();
-
-                $farmerOptions = $productBatches
-                    ->groupBy('farmer_id')
-                    ->map(function ($batches) {
-                        $first = $batches->first();
-                        $prices = $batches
-                            ->pluck('selling_price')
-                            ->filter(fn ($p) => Decimal::gt($p, '0.00', 2))
-                            ->map(fn ($p) => Decimal::money($p));
-
-                        $minPrice = $prices->isNotEmpty()
-                            ? $prices->reduce(fn ($carry, $p) => $carry === null || Decimal::lt($p, $carry, 2) ? $p : $carry)
-                            : '0.00';
-                        $maxPrice = $prices->isNotEmpty()
-                            ? $prices->reduce(fn ($carry, $p) => $carry === null || Decimal::gt($p, $carry, 2) ? $p : $carry)
-                            : '0.00';
-
-                        return [
-                            'farmer' => $first->farmer,
-                            'batches' => $batches->values(),
-                            'batch_count' => $batches->count(),
-                            'has_weighed' => true,
-                            'has_unweighed' => false,
-                            'total_available' => Decimal::sum($batches->pluck('remaining_quantity'), 3),
-                            'total_unweighed_sold' => '0.000',
-                            'min_price' => $minPrice,
-                            'max_price' => $maxPrice,
-                        ];
-                    })
-                    ->when($farmerTerm !== '', fn ($c) => $c->filter(fn ($opt) => str_contains(mb_strtolower($opt['farmer']->name), mb_strtolower($farmerTerm))))
-                    ->sortBy(fn ($opt) => $opt['farmer']->name)
-                    ->values();
-
-                if ($this->selectedFarmerId) {
-                    $farmerOption = $farmerOptions->first(fn ($opt) => (int) $opt['farmer']->id === (int) $this->selectedFarmerId);
-                    if (!$farmerOption && $farmerTerm !== '') {
-                        $selectedFarmerBatches = $productBatches->where('farmer_id', $this->selectedFarmerId)->values();
-                    } else {
-                        $selectedFarmerBatches = $farmerOption ? $farmerOption['batches'] : collect();
-                    }
-                    if ($this->selectedBatchId) {
-                        $selectedBatch = $selectedFarmerBatches->firstWhere('id', $this->selectedBatchId);
-                    }
-                }
+                    ->where('farmers.id', $this->selectedFarmerId)
+                    ->first();
             }
         }
 
@@ -909,9 +552,7 @@ class CreateSale extends Component
             'productAvailability',
             'selectedProduct',
             'farmerOptions',
-            'selectedFarmerBatches',
-            'selectedBatch',
-            'selectedUnweighedFarmer',
+            'selectedSupplier',
             'customers'
         ))->layout('layouts.app');
     }

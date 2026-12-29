@@ -7,8 +7,6 @@ use App\Models\Farmer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SalePayment;
-use App\Models\StockReceiving;
-use App\Models\StockReceivingItem;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\SalesService;
@@ -28,8 +26,6 @@ class SalesServiceTest extends TestCase
     protected Farmer $farmer2;
     protected Product $carrot;
     protected Product $tomato;
-    protected StockReceivingItem $batch1;
-    protected StockReceivingItem $batch2;
 
     protected function setUp(): void
     {
@@ -39,7 +35,7 @@ class SalesServiceTest extends TestCase
         $cashierRole->syncPermissions(['view dashboard', 'manage pos']);
 
         $managerRole = Role::firstOrCreate(['name' => 'manager']);
-        $managerRole->syncPermissions(['view dashboard', 'manage pos', 'override pos price', 'void sales']);
+        $managerRole->syncPermissions(['view dashboard', 'manage pos', 'void sales', 'manage stock']);
 
         $this->user = User::create([
             'name' => 'Cashier User',
@@ -64,69 +60,40 @@ class SalesServiceTest extends TestCase
         $this->carrot = Product::create(['name' => 'Carrots', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
         $this->tomato = Product::create(['name' => 'Tomatoes', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
 
-        $grn = StockReceiving::create([
-            'reference_no' => 'GRN-TEST-001',
-            'received_at' => now(),
-            'created_by' => $this->manager->id,
-        ]);
-
-        // Batch 1: 50kg carrots from Farmer 1, cost 100, sell 150
-        $this->batch1 = $grn->items()->create([
-            'farmer_id' => $this->farmer1->id,
-            'product_id' => $this->carrot->id,
-            'quantity_received' => '50.000',
-            'quantity_sold' => '0.000',
-            'quantity_damaged' => '0.000',
-            'quantity_returned' => '0.000',
-            'buying_price' => '100.00',
-            'selling_price' => '150.00',
-        ]);
-
-        // Batch 2: 30kg tomatoes from Farmer 2, cost 80, sell 120
-        $this->batch2 = $grn->items()->create([
-            'farmer_id' => $this->farmer2->id,
-            'product_id' => $this->tomato->id,
-            'quantity_received' => '30.000',
-            'quantity_sold' => '0.000',
-            'quantity_damaged' => '0.000',
-            'quantity_returned' => '0.000',
-            'buying_price' => '80.00',
-            'selling_price' => '120.00',
-        ]);
+        $this->farmer1->suppliedProducts()->sync([$this->carrot->id]);
+        $this->farmer2->suppliedProducts()->sync([$this->tomato->id]);
     }
 
-    public function test_multi_batch_checkout_deducts_stock_from_exact_batches(): void
+    public function test_multi_supplier_checkout_records_exact_supplier_product_items(): void
     {
         $salesService = app(SalesService::class);
 
-        $data = [
+        $sale = $salesService->checkout([
             'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '10.000', 'unit_price' => '150.00'],
-                ['batch_id' => $this->batch2->id, 'quantity' => '5.000', 'unit_price' => '120.00'],
+                ['farmer_id' => $this->farmer1->id, 'product_id' => $this->carrot->id, 'quantity' => '10.000', 'unit_price' => '150.00'],
+                ['farmer_id' => $this->farmer2->id, 'product_id' => $this->tomato->id, 'quantity' => '5.000', 'unit_price' => '120.00'],
             ],
             'discount' => '50.00',
             'paid_amount' => '2050.00',
             'payment_method' => 'cash',
-        ];
-
-        $sale = $salesService->checkout($data, $this->user->id);
+        ], $this->user->id);
 
         $this->assertInstanceOf(Sale::class, $sale);
-        $this->assertEquals('completed', $sale->status);
-        $this->assertEquals('2100.00', $sale->subtotal);
-        $this->assertEquals('50.00', $sale->discount);
-        $this->assertEquals('2050.00', $sale->total);
-        $this->assertEquals('2050.00', $sale->paid_amount);
-        $this->assertEquals('0.00', $sale->balance_amount);
+        $this->assertSame('completed', $sale->status);
+        $this->assertSame('2100.00', (string) $sale->subtotal);
+        $this->assertSame('50.00', (string) $sale->discount);
+        $this->assertSame('2050.00', (string) $sale->total);
+        $this->assertSame('2050.00', (string) $sale->paid_amount);
+        $this->assertSame('0.00', (string) $sale->balance_amount);
         $this->assertCount(2, $sale->items);
 
-        $this->batch1->refresh();
-        $this->batch2->refresh();
-
-        $this->assertEquals('10.000', $this->batch1->quantity_sold);
-        $this->assertEquals('40.000', $this->batch1->remaining_quantity);
-        $this->assertEquals('5.000', $this->batch2->quantity_sold);
-        $this->assertEquals('25.000', $this->batch2->remaining_quantity);
+        $this->assertDatabaseHas('sale_items', [
+            'sale_id' => $sale->id,
+            'farmer_id' => $this->farmer1->id,
+            'product_id' => $this->carrot->id,
+            'quantity' => '10.000',
+            'settlement_status' => 'open',
+        ]);
 
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'sale.created',
@@ -136,112 +103,57 @@ class SalesServiceTest extends TestCase
         ]);
     }
 
-    public function test_overselling_prevention_throws_validation_exception(): void
+    public function test_unregistered_supplier_product_pair_is_rejected(): void
     {
         $salesService = app(SalesService::class);
-
-        $data = [
-            'items' => [
-                ['batch_id' => $this->batch2->id, 'quantity' => '31.000', 'unit_price' => '120.00'],
-            ],
-            'discount' => 0,
-            'paid_amount' => '3720.00',
-            'payment_method' => 'cash',
-        ];
-
-        try {
-            $salesService->checkout($data, $this->user->id);
-            $this->fail('Expected ValidationException was not thrown.');
-        } catch (ValidationException $e) {
-            $this->batch2->refresh();
-            $this->assertEquals('0.000', $this->batch2->quantity_sold);
-            $this->assertEquals('30.000', $this->batch2->remaining_quantity);
-        }
-    }
-
-    public function test_duplicate_batch_lines_in_same_checkout_cannot_oversell(): void
-    {
-        $salesService = app(SalesService::class);
-
-        // Batch 2 has 30kg. Requesting 20kg + 15kg across two lines = 35kg (> 30kg)!
-        $data = [
-            'items' => [
-                ['batch_id' => $this->batch2->id, 'quantity' => '20.000', 'unit_price' => '120.00'],
-                ['batch_id' => $this->batch2->id, 'quantity' => '15.000', 'unit_price' => '120.00'],
-            ],
-            'discount' => 0,
-            'paid_amount' => '4200.00',
-            'payment_method' => 'cash',
-        ];
-
-        try {
-            $salesService->checkout($data, $this->user->id);
-            $this->fail('Expected ValidationException for duplicate batch oversell was not thrown.');
-        } catch (ValidationException $e) {
-            $this->batch2->refresh();
-            $this->assertEquals('0.000', $this->batch2->quantity_sold);
-            $this->assertEquals('30.000', $this->batch2->remaining_quantity);
-        }
-    }
-
-    public function test_cashier_cannot_tamper_with_batch_selling_price(): void
-    {
-        $salesService = app(SalesService::class);
-
-        // Batch 1 selling price is 150.00; cashier attempts to submit 50.00
-        $data = [
-            'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '2.000', 'unit_price' => '50.00'],
-            ],
-            'discount' => 0,
-            'paid_amount' => '100.00',
-            'payment_method' => 'cash',
-        ];
 
         $this->expectException(ValidationException::class);
-        $salesService->checkout($data, $this->user->id);
-    }
-
-    public function test_manager_with_override_permission_can_override_selling_price(): void
-    {
-        $salesService = app(SalesService::class);
-
-        $sale = $salesService->checkout([
+        $salesService->checkout([
             'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '2.000', 'unit_price' => '140.00'],
+                ['farmer_id' => $this->farmer1->id, 'product_id' => $this->tomato->id, 'quantity' => '5.000', 'unit_price' => '120.00'],
             ],
-            'discount' => 0,
-            'paid_amount' => '280.00',
+            'paid_amount' => '600.00',
             'payment_method' => 'cash',
-        ], $this->manager->id);
-
-        $this->assertEquals('280.00', $sale->total);
+        ], $this->user->id);
     }
 
-    public function test_invalid_discounts_or_negative_amounts_are_rejected(): void
+    public function test_inactive_supplier_is_rejected(): void
+    {
+        $this->farmer2->update(['is_active' => false]);
+        $salesService = app(SalesService::class);
+
+        $this->expectException(ValidationException::class);
+        $salesService->checkout([
+            'items' => [
+                ['farmer_id' => $this->farmer2->id, 'product_id' => $this->tomato->id, 'quantity' => '5.000', 'unit_price' => '120.00'],
+            ],
+            'paid_amount' => '600.00',
+            'payment_method' => 'cash',
+        ], $this->user->id);
+    }
+
+    public function test_zero_price_or_invalid_discount_is_rejected(): void
     {
         $salesService = app(SalesService::class);
 
-        $data = [
+        $this->expectException(ValidationException::class);
+        $salesService->checkout([
             'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '1.000', 'unit_price' => '150.00'],
+                ['farmer_id' => $this->farmer1->id, 'product_id' => $this->carrot->id, 'quantity' => '1.000', 'unit_price' => '150.00'],
             ],
             'discount' => '200.00',
             'paid_amount' => '100.00',
             'payment_method' => 'cash',
-        ];
-
-        $this->expectException(ValidationException::class);
-        $salesService->checkout($data, $this->user->id);
+        ], $this->user->id);
     }
 
-    public function test_void_reversal_restores_batch_stock_reverses_payments_and_creates_audit_log(): void
+    public function test_void_reversal_reverses_payments_and_creates_audit_log(): void
     {
         $salesService = app(SalesService::class);
 
         $sale = $salesService->checkout([
             'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '15.000', 'unit_price' => '150.00'],
+                ['farmer_id' => $this->farmer1->id, 'product_id' => $this->carrot->id, 'quantity' => '15.000', 'unit_price' => '150.00'],
             ],
             'discount' => 0,
             'paid_amount' => '2250.00',
@@ -258,12 +170,6 @@ class SalesServiceTest extends TestCase
         $this->assertEquals('0.00', $voidedSale->balance_amount);
         $this->assertNotNull($voidedSale->voided_at);
 
-        // Batch stock restored
-        $this->batch1->refresh();
-        $this->assertEquals('0.000', $this->batch1->quantity_sold);
-        $this->assertEquals('50.000', $this->batch1->remaining_quantity);
-
-        // Payment reversal entry created and net payment sum = 0.00
         $this->assertDatabaseHas('sale_payments', [
             'sale_id' => $sale->id,
             'entry_type' => 'reversal',
@@ -286,7 +192,7 @@ class SalesServiceTest extends TestCase
 
         $sale = $salesService->checkout([
             'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '2.000', 'unit_price' => '150.00'],
+                ['farmer_id' => $this->farmer1->id, 'product_id' => $this->carrot->id, 'quantity' => '2.000', 'unit_price' => '150.00'],
             ],
             'discount' => 0,
             'paid_amount' => '300.00',
@@ -303,7 +209,7 @@ class SalesServiceTest extends TestCase
 
         $sale = $salesService->checkout([
             'items' => [
-                ['batch_id' => $this->batch1->id, 'quantity' => '2.000', 'unit_price' => '150.00'],
+                ['farmer_id' => $this->farmer1->id, 'product_id' => $this->carrot->id, 'quantity' => '2.000', 'unit_price' => '150.00'],
             ],
             'discount' => 0,
             'paid_amount' => '300.00',

@@ -11,8 +11,8 @@
             </a>
             @endcan
             @can('manage stock')
-            <a href="{{ route('stock.receivings.create', ['type' => 'credit']) }}" class="rounded-lg bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-bold text-white shadow-sm">
-                + නව ණය ගැනීමක් (GRN)
+            <a href="{{ route('stock.consignments') }}" class="rounded-lg bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-bold text-white shadow-sm">
+                📋 නොමැන්න විකුණුම් / කොමිස් පියවීම්
             </a>
             @endcan
         </div>
@@ -69,7 +69,7 @@
 
         <div class="sm:w-72">
             <input type="text" wire:model.live.debounce.300ms="search"
-                   placeholder="නම, Invoice # හෝ GRN # සොයන්න..."
+                   placeholder="නම, භාණ්ඩය හෝ Invoice # සොයන්න..."
                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none">
         </div>
     </div>
@@ -217,51 +217,35 @@
                 </div>
             </div>
 
-            <!-- Credit GRNs -->
+            <!-- Unsettled Supplier Sales Awaiting Commission Settlement -->
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <div class="p-4 border-b bg-slate-50 flex justify-between items-center">
-                    <h2 class="text-sm font-bold text-slate-800">ණයට / අර්ධ ගෙවීමට ගත් තොග (Credit GRNs)</h2>
-                    <a href="{{ route('stock.receivings') }}" class="text-xs font-semibold text-emerald-700 hover:underline">සියලු GRN</a>
+                    <h2 class="text-sm font-bold text-slate-800">පියවීමට ඇති නොමැන්න විකුණුම් (Open Supplier Sales)</h2>
+                    <a href="{{ route('stock.consignments') }}" class="text-xs font-semibold text-emerald-700 hover:underline">සියලු විකුණුම් / පියවීම්</a>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead class="bg-slate-50 border-b text-slate-500 font-semibold">
                             <tr>
-                                <th class="p-3">GRN # / දිනය</th>
-                                <th class="p-3">ගොවියා</th>
-                                <th class="p-3 text-right">මුළු වටිනාකම</th>
-                                <th class="p-3 text-right">ගෙවූ / ණය</th>
+                                <th class="p-3">සැපයුම්කරු</th>
+                                <th class="p-3">භාණ්ඩය</th>
+                                <th class="p-3 text-right">විකුණූ ප්‍රමාණය</th>
+                                <th class="p-3 text-right">විකුණුම් එකතුව</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            @forelse($creditGrns as $grn)
-                                @php
-                                    $costVal = \App\Support\Decimal::gt($grn->total_cost ?? '0', '0.00', 2)
-                                        ? $grn->total_cost
-                                        : \App\Support\Decimal::sum($grn->items->map(fn ($i) => \App\Support\Decimal::mul($i->quantity_received, $i->buying_price, 2)), 2);
-                                    $paidVal = \App\Support\Decimal::money($grn->paid_amount ?? '0');
-                                    $balVal = \App\Support\Decimal::gt($grn->total_cost ?? '0', '0.00', 2)
-                                        ? $grn->balance_amount
-                                        : $costVal;
-                                    $farmerNames = $grn->items->pluck('farmer.name')->filter()->unique()->implode(', ');
-                                @endphp
+                            @forelse($openUnweighedSales as $row)
                                 <tr class="hover:bg-slate-50">
                                     <td class="p-3">
-                                        <span class="font-mono font-bold text-slate-900 block">{{ $grn->reference_no }}</span>
-                                        @if($grn->purchase_type === 'consignment')
-                                            <span class="inline-block text-[10px] font-semibold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded my-0.5">පියවූ නොමැන්න</span>
-                                        @endif
-                                        <span class="text-[11px] text-slate-400 block">{{ $grn->received_at->format('Y-m-d h:i A') }}</span>
+                                        <a href="{{ route('farmers.show', $row['farmer_id']) }}" class="font-bold text-slate-900 hover:text-emerald-700">{{ $row['farmer_name'] }}</a>
+                                        <span class="block text-[11px] text-slate-400">බිල්පත් {{ $row['invoices_count'] }}</span>
                                     </td>
-                                    <td class="p-3 text-slate-700">{{ $farmerNames ?: '-' }}</td>
-                                    <td class="p-3 text-right font-semibold text-slate-900">Rs {{ \App\Support\Decimal::format($costVal, 2) }}</td>
-                                    <td class="p-3 text-right">
-                                        <span class="block text-[11px] text-emerald-700">ගෙවූ: Rs {{ \App\Support\Decimal::format($paidVal, 2) }}</span>
-                                        <span class="block font-bold text-amber-700">ණය: Rs {{ \App\Support\Decimal::format($balVal, 2) }}</span>
-                                    </td>
+                                    <td class="p-3 font-medium text-slate-700">{{ $row['product_name'] }}</td>
+                                    <td class="p-3 text-right font-semibold text-slate-900">{{ $row['sold_qty'] }} {{ $row['unit'] }}</td>
+                                    <td class="p-3 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($row['gross_sales'], 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="p-6 text-center text-slate-400">ණයට ගත් GRN වාර්තා නොමැත.</td></tr>
+                                <tr><td colspan="4" class="p-6 text-center text-slate-400">පියවීමට ඇති විවෘත විකුණුම් නොමැත.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

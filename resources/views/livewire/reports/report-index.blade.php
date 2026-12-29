@@ -2,7 +2,7 @@
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
             <h1 class="text-2xl font-bold text-slate-800">වෙළඳපොළ වාර්තා සහ විශ්ලේෂණ</h1>
-            <p class="text-sm text-slate-500">විකුණුම්, තොග වටිනාකම්, ගොවි ගිණුම් පියවීම්, ලාභ-අලාභ සහ Audit ලොග්</p>
+            <p class="text-sm text-slate-500">දෛනික/මාසික විකුණුම්, භාණ්ඩ හා සැපයුම්කරු වාර්තා, කොමිස්, ලාභ-අලාභ සහ Audit ලොග්</p>
         </div>
         <div class="no-print flex flex-wrap items-center gap-2">
             @can('export reports')
@@ -26,8 +26,8 @@
         <button wire:click="setTab('sales')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'sales' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
             📊 විකුණුම් සහ ආදායම්
         </button>
-        <button wire:click="setTab('inventory')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'inventory' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
-            📦 තොග සහ වටිනාකම
+        <button wire:click="setTab('products')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'products' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
+            🥬 භාණ්ඩ හා සැපයුම් විකුණුම් / කොමිස්
         </button>
         <button wire:click="setTab('farmers')" class="py-3 px-4 border-b-2 transition {{ $activeTab === 'farmers' ? 'border-emerald-600 text-emerald-700 font-bold' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
             🧑‍🌾 ගොවි ගිණුම් පියවීම්
@@ -41,7 +41,7 @@
     </div>
 
     <!-- Date Range Picker for periodic tabs -->
-    @if(in_array($activeTab, ['sales', 'pnl']))
+    @if(in_array($activeTab, ['sales', 'products', 'pnl']))
         <div class="rounded-xl bg-white p-4 shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center text-sm">
             <span class="font-semibold text-slate-700">වාර්තා කාලසීමාව:</span>
             <div class="flex items-center gap-2">
@@ -63,9 +63,9 @@
                     <p class="text-xs text-slate-400 mt-1">සම්පූර්ණ බිල්පත් {{ $invoiceCount }}</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium text-slate-500">විකුණූ භාණ්ඩවල ගැනුම් පිරිවැය (COGS)</p>
+                    <p class="text-xs font-medium text-slate-500">සැපයුම්කරුවන්ට ගෙවිය යුතු පිරිවැය (COGS)</p>
                     <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($cogs, 2) }}</p>
-                    <p class="text-xs text-slate-400 mt-1">Batch ගැනුම් මිල පදනම</p>
+                    <p class="text-xs text-slate-400 mt-1">පියවූ විකුණුම් පදනම</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
                     <p class="text-xs font-medium text-slate-500">දළ වෙළඳ ලාභය</p>
@@ -123,73 +123,100 @@
         </div>
     @endif
 
-    <!-- TAB 2: INVENTORY & VALUATION -->
-    @if($activeTab === 'inventory')
+    <!-- TAB 2: PRODUCT-WISE & SUPPLIER-WISE SALES + COMMISSION -->
+    @if($activeTab === 'products')
         <div class="space-y-6">
             <div class="grid gap-4 sm:grid-cols-3">
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium text-slate-500">පවතින තොගයේ ගැනුම් වටිනාකම (Cost)</p>
-                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($stockCostValuation, 2) }}</p>
-                    <p class="text-xs text-slate-400 mt-1">තොග සඳහා ආයෝජිත ප්‍රාග්ධනය</p>
+                    <p class="text-xs font-medium text-slate-500">විකුණූ මුළු ප්‍රමාණය</p>
+                    <p class="mt-2 text-2xl font-bold text-slate-900">{{ \App\Support\Decimal::format($totalSoldQty, 3) }}</p>
+                    <p class="text-xs text-slate-400 mt-1">තෝරාගත් කාලසීමාව තුළ</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium text-slate-500">පවතින තොගයේ විකුණුම් වටිනාකම (Retail)</p>
-                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($stockRetailValuation, 2) }}</p>
-                    <p class="text-xs text-emerald-600 mt-1 font-semibold">සම්පූර්ණ විකුණුමෙන් අපේක්ෂිත ආදායම</p>
+                    <p class="text-xs font-medium text-slate-500">මුළු කොමිස් ආදායම (Settled)</p>
+                    <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($totalSettledCommission, 2) }}</p>
+                    <p class="text-xs text-emerald-600 mt-1 font-semibold">පියවූ විකුණුම් වලින්</p>
                 </div>
                 <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-                    <p class="text-xs font-medium text-slate-500">අපේක්ෂිත තොග ලාභය</p>
-                    <p class="mt-2 text-2xl font-bold text-emerald-700">
-                        Rs {{ \App\Support\Decimal::format(\App\Support\Decimal::max('0.00', \App\Support\Decimal::sub($stockRetailValuation, $stockCostValuation, 2), 2), 2) }}
-                    </p>
-                    <p class="text-xs text-slate-400 mt-1">අඩු තොග Batches {{ count($lowStockBatches) }}</p>
+                    <p class="text-xs font-medium text-slate-500">සැපයුම්කරුවන්ට හිමි වූ මුදල (Settled)</p>
+                    <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($totalSettledPayable, 2) }}</p>
+                    <p class="text-xs text-slate-400 mt-1">ලෙජරයට බැර කළ මුදල</p>
                 </div>
             </div>
 
-            <!-- Batches table -->
+            <!-- Supplier-wise Sales & Commission -->
             <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <div class="p-4 border-b bg-slate-50">
-                    <h2 class="text-sm font-bold text-slate-800">වත්මන් තොග Batches විස්තරය</h2>
+                    <h2 class="text-sm font-bold text-slate-800">සැපයුම්කරු අනුව විකුණුම් සහ කොමිස් වාර්තාව (Supplier-wise Sales & Commission)</h2>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
                             <tr>
-                                <th class="p-3">Batch ID</th>
+                                <th class="p-3">සැපයුම්කරු</th>
                                 <th class="p-3">භාණ්ඩය</th>
-                                <th class="p-3">ගොවියා</th>
-                                <th class="p-3 text-right">ඉතිරි ප්‍රමාණය</th>
-                                <th class="p-3 text-right">ගැනුම් මිල</th>
-                                <th class="p-3 text-right">විකුණුම් මිල</th>
-                                <th class="p-3 text-right">තොග වටිනාකම</th>
+                                <th class="p-3 text-right">විකුණූ ප්‍රමාණය</th>
+                                <th class="p-3 text-right">විකුණුම් වටිනාකම</th>
+                                <th class="p-3 text-right">කොමිස් %</th>
+                                <th class="p-3 text-right">කොමිස් මුදල</th>
+                                <th class="p-3">තත්ත්වය</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            @foreach($allBatches as $batch)
-                                @php
-                                    $rem = $batch->remaining_quantity;
-                                    $batchVal = \App\Support\Decimal::mul($rem, $batch->buying_price, 2);
-                                    $isOpenUnweighed = $batch->isOpenUnweighed();
-                                @endphp
-                                <tr class="hover:bg-slate-50 {{ $isOpenUnweighed ? 'bg-amber-50/40' : (\App\Support\Decimal::lte($rem, '0.000', 3) ? 'opacity-50 bg-slate-50' : '') }}">
-                                    <td class="p-3 font-mono font-semibold">#{{ $batch->id }}</td>
-                                    <td class="p-3 font-medium text-slate-900">
-                                        {{ $batch->product->name }}
-                                        @if($batch->isUnweighed())
-                                            <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold {{ $isOpenUnweighed ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
-                                                {{ $isOpenUnweighed ? 'නොමැන්න (Open)' : 'පියවූ' }}
-                                            </span>
-                                        @endif
+                            @forelse($supplierProductSummary as $spRow)
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-3 font-semibold text-slate-900">
+                                        <a href="{{ route('farmers.show', $spRow['farmer_id']) }}" class="hover:text-emerald-700 hover:underline">{{ $spRow['farmer_name'] }}</a>
                                     </td>
-                                    <td class="p-3 text-slate-600">{{ $batch->farmer->name }}</td>
-                                    <td class="p-3 text-right font-bold {{ $isOpenUnweighed ? 'text-amber-700' : (\App\Support\Decimal::lte($rem, '5.000', 3) && \App\Support\Decimal::gt($rem, '0.000', 3) ? 'text-amber-600' : (\App\Support\Decimal::lte($rem, '0.000', 3) ? 'text-slate-400' : 'text-emerald-700')) }}">
-                                        {{ $isOpenUnweighed ? 'විකුණූ: ' . $batch->quantity_sold . ' ' . $batch->product->unit->symbol : $batch->remaining_quantity . ' ' . $batch->product->unit->symbol }}
+                                    <td class="p-3 text-slate-700">{{ $spRow['product_name'] }}</td>
+                                    <td class="p-3 text-right font-semibold">{{ $spRow['sold_qty'] }} {{ $spRow['unit'] }}</td>
+                                    <td class="p-3 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($spRow['sales_total'], 2) }}</td>
+                                    <td class="p-3 text-right">{{ $spRow['commission_rate'] !== null ? \App\Support\Decimal::format($spRow['commission_rate'], 2) . '%' : '-' }}</td>
+                                    <td class="p-3 text-right">{{ $spRow['settlement_status'] === 'settled' ? 'Rs ' . \App\Support\Decimal::format($spRow['commission_amount'], 2) : '-' }}</td>
+                                    <td class="p-3">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold {{ $spRow['settlement_status'] === 'settled' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                                            {{ $spRow['settlement_status'] === 'settled' ? 'පියවූ (Settled)' : 'විවෘත (Open)' }}
+                                        </span>
                                     </td>
-                                    <td class="p-3 text-right">{{ $isOpenUnweighed ? 'පසුව ගණනය' : 'Rs ' . \App\Support\Decimal::format($batch->buying_price, 2) }}</td>
-                                    <td class="p-3 text-right font-medium">{{ \App\Support\Decimal::gt($batch->selling_price, '0.00', 2) ? 'Rs ' . \App\Support\Decimal::format($batch->selling_price, 2) : ($isOpenUnweighed ? 'POS හි මිල' : 'Rs 0.00') }}</td>
-                                    <td class="p-3 text-right font-bold text-slate-900">{{ $isOpenUnweighed ? '-' : 'Rs ' . \App\Support\Decimal::format($batchVal, 2) }}</td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr><td colspan="7" class="p-6 text-center text-slate-500">තෝරාගත් කාලසීමාව තුළ සැපයුම්කරු විකුණුම් නොමැත.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Product-wise Sales Summary -->
+            <div class="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-4 border-b bg-slate-50">
+                    <h2 class="text-sm font-bold text-slate-800">භාණ්ඩ අනුව විකුණුම් සාරාංශය (Product-wise Sales)</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 border-b text-xs font-semibold text-slate-500">
+                            <tr>
+                                <th class="p-3">භාණ්ඩය</th>
+                                <th class="p-3 text-right">සැපයුම්කරුවන්</th>
+                                <th class="p-3 text-right">මුළු විකුණූ ප්‍රමාණය</th>
+                                <th class="p-3 text-right">සාමාන්‍ය මිල</th>
+                                <th class="p-3 text-right">මුළු විකුණුම් එකතුව</th>
+                                <th class="p-3 text-right">කොමිස් මුදල</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($productSalesSummary as $pRow)
+                                <tr class="hover:bg-slate-50">
+                                    <td class="p-3 font-semibold text-slate-900">{{ $pRow['product_name'] }}</td>
+                                    <td class="p-3 text-right text-slate-600">{{ $pRow['suppliers_count'] }}</td>
+                                    <td class="p-3 text-right font-semibold">{{ $pRow['sold_qty'] }} {{ $pRow['unit'] }}</td>
+                                    <td class="p-3 text-right">Rs {{ \App\Support\Decimal::format($pRow['avg_price'], 2) }}</td>
+                                    <td class="p-3 text-right font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($pRow['sales_total'], 2) }}</td>
+                                    <td class="p-3 text-right">Rs {{ \App\Support\Decimal::format($pRow['commission_total'], 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="p-6 text-center text-slate-500">භාණ්ඩ විකුණුම් වාර්තා නොමැත.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -303,10 +330,8 @@
                         <option value="">සියලුම ක්‍රියා</option>
                         <option value="sale.created">Sale Created</option>
                         <option value="sale.voided">Sale Voided</option>
-                        <option value="stock.received">Stock Received</option>
-                        <option value="stock.consignment_settled">Consignment Settled</option>
-                        <option value="stock.adjusted">Stock Adjusted</option>
-                        <option value="farmer.payment">Farmer Payment</option>
+                        <option value="stock.consignment_settled">Supplier Sales Settled</option>
+                        <option value="farmer.payment">Supplier Payment</option>
                         <option value="customer.created">Customer Created</option>
                         <option value="customer.payment">Customer Payment</option>
                         <option value="expense.created">Expense Created</option>

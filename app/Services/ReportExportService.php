@@ -8,7 +8,6 @@ use App\Models\Expense;
 use App\Models\Farmer;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Models\StockReceivingItem;
 use App\Models\User;
 use App\Support\Decimal;
 use App\Support\XlsxBuilder;
@@ -30,7 +29,7 @@ class ReportExportService
 
         return match ($tab) {
             'sales' => $this->buildSalesDataset($fromDate, $toDate),
-            'inventory' => $this->buildInventoryDataset(),
+            'products', 'suppliers_sales' => $this->buildProductAndSupplierDataset($fromDate, $toDate),
             'farmers' => $this->buildFarmersDataset(),
             'pnl' => $this->buildPnlDataset($fromDate, $toDate),
             'cashbook' => $this->buildCashBookDataset($fromDate, $toDate),
@@ -85,10 +84,7 @@ class ReportExportService
         $grossProfit = Decimal::sub($totalRevenue, $cogs, 2);
         $pendingConsignment = Decimal::money(
             SaleItem::whereIn('sale_id', $completedIds)
-                ->where(function ($q) {
-                    $q->where(fn ($sub) => $sub->where('sale_type', 'unweighed')->where('settlement_status', 'open'))
-                      ->orWhereHas('batch', fn ($sub) => $sub->where('intake_mode', 'unweighed')->where('settlement_status', 'open'));
-                })
+                ->where('settlement_status', 'open')
                 ->sum('line_total')
         );
 
@@ -114,9 +110,9 @@ class ReportExportService
                 'Completed Invoices' => (string) $completed->count(),
                 'Voided Invoices' => (string) $sales->where('status', 'voided')->count(),
                 'Total Revenue (Rs)' => Decimal::format($totalRevenue, 2),
-                'COGS (Rs)' => Decimal::format($cogs, 2),
-                'Gross Profit (Rs)' => Decimal::format($grossProfit, 2),
-                'Pending Unweighed Consignment Sales (Rs)' => Decimal::format($pendingConsignment, 2),
+                'Supplier Payable Cost (Rs)' => Decimal::format($cogs, 2),
+                'Gross Profit / Commission Margin (Rs)' => Decimal::format($grossProfit, 2),
+                'Open Unsettled Sales (Rs)' => Decimal::format($pendingConsignment, 2),
                 'Discounts (Rs)' => Decimal::format($totalDiscounts, 2),
             ],
             'sheets' => [[
@@ -127,56 +123,88 @@ class ReportExportService
         ];
     }
 
-    protected function buildInventoryDataset(): array
+    protected function buildProductAndSupplierDataset(string $fromDate, string $toDate): array
     {
-        $batches = StockReceivingItem::with(['product.unit', 'farmer'])->orderBy('id')->get();
-        $totalUnits = Decimal::sum($batches->pluck('remaining_quantity'), 3);
-        $costVal = Decimal::zero(2);
-        $retailVal = Decimal::zero(2);
+        $items = SaleItem::query()
+            ->with(['farmer', 'product.unit', 'sale'])
+            ->whereHas('sale', fn ($q) => $q
+                ->where('status', 'completed')
+                ->whereDate('sold_at', '>=', $fromDate)
+                ->whereDate('sold_at', '<=', $toDate))
+            ->get();
 
-        $rows = [];
-        foreach ($batches as $batch) {
-            $rem = $batch->remaining_quantity;
-            $batchCost = Decimal::mul($rem, $batch->buying_price, 2);
-            $batchRetail = Decimal::mul($rem, $batch->selling_price, 2);
-            $costVal = Decimal::add($costVal, $batchCost, 2);
-            $retailVal = Decimal::add($retailVal, $batchRetail, 2);
+        $totalQty = Decimal::sum($items->pluck('quantity'), 3);
+        $totalGross = Decimal::sum($items->pluck('line_total'), 2);
+        $totalComm = Decimal::sum($items->pluck('commission_amount'), 2);
+        $totalPayable = Decimal::sum($items->pluck('payable_amount'), 2);
 
-            $rows[] = [
-                '#' . $batch->id . ($batch->isOpenUnweighed() ? ' (Open Consignment)' : ''),
-                $batch->product?->name ?? 'N/A',
-                $batch->farmer?->name ?? 'N/A',
-                $batch->product?->unit?->symbol ?? '',
-                (float) $batch->quantity_received,
-                (float) $batch->quantity_sold,
-                (float) $rem,
-                (float) Decimal::money($batch->buying_price),
-                (float) Decimal::money($batch->selling_price),
-                (float) $batchCost,
-                (float) $batchRetail,
-            ];
-        }
+        $supplierProductRows = $items
+            ->groupBy(fn ($si) => $si->farmer_id . '-' . $si->product_id . '-' . $si->settlement_status)
+            ->map(function ($group) {
+                $first = $group->first();
+                return [
+                    $first->farmer?->name ?? 'N/A',
+                    $first->product?->name ?? 'N/A',
+                    $first->product?->unit?->symbol ?? '',
+                    (float) Decimal::sum($group->pluck('quantity'), 3),
+                    (float) Decimal::sum($group->pluck('line_total'), 2),
+                    $first->settlement_status === 'settled' ? (float) Decimal::money($first->commission_rate) : 0.0,
+                    (float) Decimal::sum($group->pluck('commission_amount'), 2),
+                    (float) Decimal::sum($group->pluck('payable_amount'), 2),
+                    strtoupper($first->settlement_status),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $productRows = $items
+            ->groupBy('product_id')
+            ->map(function ($group) {
+                $first = $group->first();
+                $qty = Decimal::sum($group->pluck('quantity'), 3);
+                $salesVal = Decimal::sum($group->pluck('line_total'), 2);
+                $avgPrice = Decimal::gt($qty, '0.000', 3) ? Decimal::div($salesVal, $qty, 2) : '0.00';
+
+                return [
+                    $first->product?->name ?? 'N/A',
+                    $first->product?->unit?->symbol ?? '',
+                    $group->pluck('farmer_id')->unique()->count(),
+                    (float) $qty,
+                    (float) $avgPrice,
+                    (float) $salesVal,
+                    (float) Decimal::sum($group->pluck('commission_amount'), 2),
+                ];
+            })
+            ->values()
+            ->all();
 
         return [
-            'title' => 'Inventory & Valuation Report',
-            'subtitle' => 'As of ' . now()->format('Y-m-d H:i'),
+            'title' => 'Product & Supplier Sales Report',
+            'subtitle' => "Period: {$fromDate} to {$toDate}",
             'summary' => [
-                'Total Batches' => (string) $batches->count(),
-                'Remaining Units' => Decimal::format($totalUnits, 3),
-                'Cost Valuation (Rs)' => Decimal::format($costVal, 2),
-                'Retail Valuation (Rs)' => Decimal::format($retailVal, 2),
+                'Total Quantity Sold' => Decimal::format($totalQty, 3),
+                'Total Sales Value (Rs)' => Decimal::format($totalGross, 2),
+                'Settled Commission (Rs)' => Decimal::format($totalComm, 2),
+                'Settled Supplier Payable (Rs)' => Decimal::format($totalPayable, 2),
             ],
-            'sheets' => [[
-                'name' => 'Stock Batches',
-                'headers' => ['Batch', 'Product', 'Farmer', 'Unit', 'Received', 'Sold', 'Remaining', 'Buying Price', 'Selling Price', 'Cost Value (Rs)', 'Retail Value (Rs)'],
-                'rows' => $rows,
-            ]],
+            'sheets' => [
+                [
+                    'name' => 'Supplier Sales & Commission',
+                    'headers' => ['Supplier', 'Product', 'Unit', 'Sold Qty', 'Sales Value (Rs)', 'Comm Rate (%)', 'Comm Amount (Rs)', 'Payable (Rs)', 'Status'],
+                    'rows' => $supplierProductRows,
+                ],
+                [
+                    'name' => 'Product-wise Summary',
+                    'headers' => ['Product', 'Unit', 'Suppliers Count', 'Total Sold Qty', 'Avg Price (Rs)', 'Total Sales (Rs)', 'Commission (Rs)'],
+                    'rows' => $productRows,
+                ],
+            ],
         ];
     }
 
     protected function buildFarmersDataset(): array
     {
-        $farmers = Farmer::with(['ledgerEntries', 'batches', 'payments'])->orderBy('name')->get();
+        $farmers = Farmer::with(['ledgerEntries', 'payments'])->orderBy('name')->get();
         $totalSupplied = Decimal::sum($farmers->map(fn ($f) => $f->total_received), 2);
         $totalPaid = Decimal::sum($farmers->map(fn ($f) => $f->total_paid), 2);
         $totalBalance = Decimal::sum($farmers->map(fn ($f) => $f->balance), 2);
@@ -193,17 +221,17 @@ class ReportExportService
         }
 
         return [
-            'title' => 'Farmer Settlement & Balances Report',
+            'title' => 'Supplier Settlement & Balances Report',
             'subtitle' => 'As of ' . now()->format('Y-m-d H:i'),
             'summary' => [
-                'Total Farmers' => (string) $farmers->count(),
-                'Total Delivered Value (Rs)' => Decimal::format($totalSupplied, 2),
-                'Total Paid to Farmers (Rs)' => Decimal::format($totalPaid, 2),
+                'Total Suppliers' => (string) $farmers->count(),
+                'Total Settled Payable Value (Rs)' => Decimal::format($totalSupplied, 2),
+                'Total Paid to Suppliers (Rs)' => Decimal::format($totalPaid, 2),
                 'Outstanding Payable (Rs)' => Decimal::format($totalBalance, 2),
             ],
             'sheets' => [[
-                'name' => 'Farmer Balances',
-                'headers' => ['Farmer Name', 'Phone', 'Supplied Value (Rs)', 'Total Paid (Rs)', 'Balance Due (Rs)'],
+                'name' => 'Supplier Balances',
+                'headers' => ['Supplier Name', 'Phone', 'Settled Payable (Rs)', 'Total Paid (Rs)', 'Balance Due (Rs)'],
                 'rows' => $rows,
             ]],
         ];
@@ -244,8 +272,8 @@ class ReportExportService
             'subtitle' => "Period: {$fromDate} to {$toDate}",
             'summary' => [
                 'Sales Revenue (Rs)' => Decimal::format($totalRevenue, 2),
-                'Cost of Goods Sold (Rs)' => Decimal::format($cogs, 2),
-                'Gross Profit (Rs)' => Decimal::format($grossProfit, 2),
+                'Settled Supplier Payables (Rs)' => Decimal::format($cogs, 2),
+                'Gross Profit / Commission (Rs)' => Decimal::format($grossProfit, 2),
                 'Operating Expenses (Rs)' => Decimal::format($totalExpenses, 2),
                 'Net Profit / Loss (Rs)' => Decimal::format($netProfit, 2),
             ],

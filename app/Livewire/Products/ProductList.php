@@ -118,7 +118,10 @@ class ProductList extends Component
 
     public function render()
     {
-        $query = Product::with(['category', 'unit', 'batches'])
+        $query = Product::with(['category', 'unit'])
+            ->withCount([
+                'suppliers as active_suppliers_count' => fn ($q) => $q->where('farmers.is_active', true),
+            ])
             ->latest();
 
         if ($this->search) {

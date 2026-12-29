@@ -6,7 +6,6 @@ use App\Models\Category;
 use App\Models\DailyCashClosing;
 use App\Models\Farmer;
 use App\Models\Product;
-use App\Models\StockReceiving;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
@@ -59,17 +58,7 @@ class DailyCashClosingConcurrencyTest extends TestCase
             $cat = Category::create(['name' => 'Veg', 'is_active' => true]);
             $farmer = Farmer::create(['name' => 'Conc Farmer', 'is_active' => true]);
             $product = Product::create(['name' => 'Tomato', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
-            $grn = StockReceiving::create(['reference_no' => 'GRN-CONC-1', 'received_at' => now(), 'created_by' => $mgr->id]);
-            $batch = $grn->items()->create([
-                'farmer_id' => $farmer->id,
-                'product_id' => $product->id,
-                'quantity_received' => '50.000',
-                'quantity_sold' => '0.000',
-                'quantity_damaged' => '0.000',
-                'quantity_returned' => '0.000',
-                'buying_price' => '100.00',
-                'selling_price' => '150.00',
-            ]);
+            $farmer->suppliedProducts()->sync([$product->id]);
 
             $root = base_path();
             $phpWorkerCode = <<<'PHP'
@@ -79,8 +68,9 @@ $dbName = $argv[2];
 $mode = $argv[3];
 $dateStr = $argv[4];
 $mgrId = (int) $argv[5];
-$batchId = (int) $argv[6];
-$marker = $argv[7];
+$farmerId = (int) $argv[6];
+$productId = (int) $argv[7];
+$marker = $argv[8];
 
 require $root . '/vendor/autoload.php';
 $app = require $root . '/bootstrap/app.php';
@@ -97,7 +87,7 @@ $sales = app(App\Services\SalesService::class);
 if ($mode === 'hold_close') {
     $treasury->withCashDateLock($dateStr, function () use ($treasury, $dateStr, $mgrId, $marker) {
         file_put_contents($marker, 'locked');
-        usleep(450000); // 450ms hold simulating work before close commits
+        usleep(450000);
         $treasury->closeDay($dateStr, '0.00', 'Concurrent close', $mgrId);
     });
     echo "CLOSED_OK\n";
@@ -107,7 +97,7 @@ if ($mode === 'hold_close') {
 if ($mode === 'cash_sale') {
     try {
         $sales->checkout([
-            'items' => [['batch_id' => $batchId, 'quantity' => '2.000', 'unit_price' => '150.00']],
+            'items' => [['farmer_id' => $farmerId, 'product_id' => $productId, 'quantity' => '2.000', 'unit_price' => '150.00']],
             'paid_amount' => '300.00',
             'payment_method' => 'cash',
         ], $mgrId);
@@ -148,10 +138,9 @@ PHP;
 
             $today = now()->toDateString();
 
-            // CASE 1: hold_close in Proc A, cash_sale concurrently in Proc B
-            $procA = $this->spawnWorker($workerScript, [$root, $dbName, 'hold_close', $today, (string) $mgr->id, (string) $batch->id, $markerFile1]);
+            $procA = $this->spawnWorker($workerScript, [$root, $dbName, 'hold_close', $today, (string) $mgr->id, (string) $farmer->id, (string) $product->id, $markerFile1]);
             $this->waitForMarker($markerFile1);
-            $procB = $this->spawnWorker($workerScript, [$root, $dbName, 'cash_sale', $today, (string) $mgr->id, (string) $batch->id, $markerFile1]);
+            $procB = $this->spawnWorker($workerScript, [$root, $dbName, 'cash_sale', $today, (string) $mgr->id, (string) $farmer->id, (string) $product->id, $markerFile1]);
 
             $resA = $this->finishWorker($procA);
             $resB = $this->finishWorker($procB);
@@ -160,16 +149,14 @@ PHP;
             $this->assertSame(2, $resB['exit'], 'Concurrent cash sale must be blocked after closeDay commits. Got: ' . $resB['out']);
             $this->assertStringContainsString('BLOCKED_CLOSED', $resB['out']);
 
-            // Confirm zero sales & zero cash transactions leaked onto closed day
             $this->assertSame(0, DB::connection('concurrency_db')->table('sales')->count());
             $this->assertSame(0, DB::connection('concurrency_db')->table('cash_transactions')->count());
             $this->assertSame('0.00', (string) DailyCashClosing::on('concurrency_db')->whereDate('closing_date', $today)->firstOrFail()->expected_cash);
 
-            // CASE 2: inflight_cash_then_delay on a second date in Proc C, close_now concurrently in Proc D
             $date2 = now()->addDay()->toDateString();
-            $procC = $this->spawnWorker($workerScript, [$root, $dbName, 'inflight_cash_then_delay', $date2, (string) $mgr->id, (string) $batch->id, $markerFile2]);
+            $procC = $this->spawnWorker($workerScript, [$root, $dbName, 'inflight_cash_then_delay', $date2, (string) $mgr->id, (string) $farmer->id, (string) $product->id, $markerFile2]);
             $this->waitForMarker($markerFile2);
-            $procD = $this->spawnWorker($workerScript, [$root, $dbName, 'close_now', $date2, (string) $mgr->id, (string) $batch->id, $markerFile2]);
+            $procD = $this->spawnWorker($workerScript, [$root, $dbName, 'close_now', $date2, (string) $mgr->id, (string) $farmer->id, (string) $product->id, $markerFile2]);
 
             $resC = $this->finishWorker($procC);
             $resD = $this->finishWorker($procD);

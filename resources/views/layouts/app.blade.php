@@ -66,10 +66,6 @@
                    href="{{ route('pos') }}">
                     <span>💳</span> බිල්පත් / POS
                 </a>
-                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('pos.unweighed') ? 'bg-amber-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
-                   href="{{ route('pos.unweighed') }}">
-                    <span>🧺</span> නොමැන්න භාණ්ඩ POS
-                </a>
                 @endcan
 
                 @canany(['manage pos', 'void sales'])
@@ -81,24 +77,14 @@
 
                 @canany(['manage stock', 'manage products'])
                 <div class="pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400 px-3">
-                    තොග සහ භාණ්ඩ
+                    සැපයුම් සහ භාණ්ඩ
                 </div>
                 @endcanany
 
                 @can('manage stock')
-                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.receivings*') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
-                   href="{{ route('stock.receivings') }}">
-                    <span>📦</span> තොග ලබාගැනීම් (GRN)
-                </a>
-
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.consignments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                    href="{{ route('stock.consignments') }}">
-                    <span>📋</span> නොමැන්න විකුණුම් / පියවීම්
-                </a>
-
-                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition {{ request()->routeIs('stock.adjustments') ? 'bg-emerald-600 text-white font-semibold shadow' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
-                   href="{{ route('stock.adjustments') }}">
-                    <span>⚠️</span> තොග ගැලපීම්
+                    <span>📋</span> නොමැන්න විකුණුම් / කොමිස්
                 </a>
                 @endcan
 

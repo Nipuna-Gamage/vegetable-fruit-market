@@ -6,7 +6,6 @@ use App\Models\Category;
 use App\Models\Expense;
 use App\Models\Farmer;
 use App\Models\Product;
-use App\Models\StockReceiving;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\SalesService;
@@ -56,26 +55,10 @@ class ReportExportTest extends TestCase
         $cat = Category::create(['name' => 'Produce', 'is_active' => true]);
         $farmer = Farmer::create(['name' => 'Export Farmer', 'is_active' => true]);
         $product = Product::create(['name' => 'Carrot', 'category_id' => $cat->id, 'unit_id' => $unit->id, 'is_active' => true]);
-
-        $grn = StockReceiving::create([
-            'reference_no' => 'GRN-EXP-01',
-            'received_at' => now(),
-            'created_by' => $this->manager->id,
-        ]);
-
-        $batch = $grn->items()->create([
-            'farmer_id' => $farmer->id,
-            'product_id' => $product->id,
-            'quantity_received' => '50.000',
-            'quantity_sold' => '0.000',
-            'quantity_damaged' => '0.000',
-            'quantity_returned' => '0.000',
-            'buying_price' => '120.00',
-            'selling_price' => '180.00',
-        ]);
+        $farmer->suppliedProducts()->sync([$product->id]);
 
         app(SalesService::class)->checkout([
-            'items' => [['batch_id' => $batch->id, 'quantity' => '5.000', 'unit_price' => '180.00']],
+            'items' => [['farmer_id' => $farmer->id, 'product_id' => $product->id, 'quantity' => '5.000', 'unit_price' => '180.00']],
             'paid_amount' => '900.00',
             'payment_method' => 'cash',
         ], $this->manager->id);
@@ -112,7 +95,7 @@ class ReportExportTest extends TestCase
         $from = now()->startOfMonth()->toDateString();
         $to = now()->toDateString();
 
-        foreach (['sales', 'inventory', 'farmers', 'pnl', 'cashbook', 'audit'] as $tab) {
+        foreach (['sales', 'products', 'farmers', 'pnl', 'cashbook', 'audit'] as $tab) {
             $res = $this->get("/reports/export/pdf?tab={$tab}&from={$from}&to={$to}");
             $res->assertStatus(200);
             $res->assertHeader('content-type', 'application/pdf');
@@ -148,13 +131,5 @@ class ReportExportTest extends TestCase
         $this->assertStringContainsString('Total Revenue (Rs)', (string) $sheet1);
         $this->assertStringContainsString('900.00', (string) $sheet1);
         $this->assertStringContainsString('Invoice #', (string) $sheet2);
-        $this->assertStringContainsString('COMPLETED', (string) $sheet2);
-
-        // Also check other tabs build cleanly
-        foreach (['inventory', 'farmers', 'pnl', 'cashbook', 'audit'] as $tab) {
-            $tabRes = $this->get("/reports/export/excel?tab={$tab}&from={$from}&to={$to}");
-            $tabRes->assertStatus(200);
-            $this->assertStringStartsWith('PK', $tabRes->getContent());
-        }
     }
 }

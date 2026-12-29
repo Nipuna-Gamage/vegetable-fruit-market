@@ -4,9 +4,11 @@ namespace App\Livewire\Farmers;
 
 use App\Models\Farmer;
 use App\Models\FarmerAccountEntry;
-use App\Models\StockReceivingItem;
+use App\Models\Product;
+use App\Models\SaleItem;
 use App\Services\FarmerPaymentService;
 use App\Support\Decimal;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
@@ -22,12 +24,13 @@ class FarmerLedger extends Component
     public string $paymentNotes = '';
 
     public bool $showSlipModal = false;
-    public ?StockReceivingItem $slipBatch = null;
+    public ?int $slipProductId = null;
+    public ?string $slipSettledAt = null;
 
     public function mount(Farmer $farmer): void
     {
         abort_unless(Auth::user()?->can('manage farmers'), 403);
-        $this->farmer = $farmer->load(['batches.product.unit', 'payments', 'ledgerEntries']);
+        $this->farmer = $farmer->load(['suppliedProducts.unit', 'payments', 'ledgerEntries']);
     }
 
     public function openPaymentModal(): void
@@ -69,7 +72,7 @@ class FarmerLedger extends Component
                 'paid_at' => now(),
             ], Auth::id());
 
-            session()->flash('success', 'Farmer payment recorded successfully.');
+            session()->flash('success', 'සැපයුම්කරුට ගෙවීම සාර්ථකව සටහන් කරන ලදි.');
             $this->closePaymentModal();
             $this->farmer->refresh();
         } catch (\Exception $e) {
@@ -77,21 +80,65 @@ class FarmerLedger extends Component
         }
     }
 
-    public function openSlipModal(int $batchId): void
+    public function openSlipModal(int $productId, string $settledAtIso): void
     {
         abort_unless(Auth::user()?->can('manage farmers'), 403);
-        $this->slipBatch = StockReceivingItem::with(['farmer', 'product.unit', 'receiving', 'settledBy', 'saleItems.sale'])
-            ->where('farmer_id', $this->farmer->id)
-            ->where('intake_mode', 'unweighed')
-            ->where('settlement_status', 'settled')
-            ->findOrFail($batchId);
+        Product::findOrFail($productId);
+        $this->slipProductId = $productId;
+        $this->slipSettledAt = $settledAtIso;
         $this->showSlipModal = true;
     }
 
     public function closeSlipModal(): void
     {
         $this->showSlipModal = false;
-        $this->slipBatch = null;
+        $this->slipProductId = null;
+        $this->slipSettledAt = null;
+    }
+
+    public function getSlipSummaryProperty(): ?array
+    {
+        if (!$this->slipProductId || !$this->slipSettledAt) {
+            return null;
+        }
+
+        $product = Product::with('unit')->find($this->slipProductId);
+        if (!$product) {
+            return null;
+        }
+
+        $settledAt = Carbon::parse($this->slipSettledAt);
+        $items = SaleItem::query()
+            ->with(['sale', 'settledBy'])
+            ->where('farmer_id', $this->farmer->id)
+            ->where('product_id', $product->id)
+            ->where('settlement_status', 'settled')
+            ->whereBetween('settled_at', [$settledAt->copy()->subSecond(), $settledAt->copy()->addSecond()])
+            ->whereHas('sale', fn ($q) => $q->where('status', 'completed'))
+            ->orderBy('id')
+            ->get();
+
+        $soldQty = Decimal::sum($items->pluck('quantity'), 3);
+        $gross = Decimal::sum($items->pluck('line_total'), 2);
+        $payable = Decimal::sum($items->pluck('payable_amount'), 2);
+        $commAmt = Decimal::sum($items->pluck('commission_amount'), 2);
+        $first = $items->first();
+
+        return [
+            'farmer' => $this->farmer,
+            'product' => $product,
+            'sold_qty' => $soldQty,
+            'gross_sales' => $gross,
+            'commission_rate' => $first?->commission_rate ?? '0.00',
+            'commission_amount' => $commAmt,
+            'payable_amount' => $payable,
+            'unit_buying_price' => Decimal::gt($soldQty, '0.000', 3) ? Decimal::div($payable, $soldQty, 2) : '0.00',
+            'settlement_mode' => $first?->settlement_mode ?? 'commission',
+            'settled_at' => $first?->settled_at ?? $settledAt,
+            'settled_by' => $first?->settledBy,
+            'notes' => $first?->settlement_notes,
+            'items' => $items,
+        ];
     }
 
     public function render()
@@ -99,10 +146,18 @@ class FarmerLedger extends Component
         $ledger = FarmerAccountEntry::where('farmer_id', $this->farmer->id)
             ->latest('entry_date')
             ->latest('id')
+            ->take(50)
             ->get();
 
-        $batches = $this->farmer->batches()->with('product.unit')->latest()->take(20)->get();
+        $saleItems = SaleItem::query()
+            ->with(['sale', 'product.unit'])
+            ->where('farmer_id', $this->farmer->id)
+            ->whereHas('sale', fn ($q) => $q->where('status', 'completed'))
+            ->latest('id')
+            ->take(50)
+            ->get();
 
-        return view('livewire.farmers.farmer-ledger', compact('ledger', 'batches'))->layout('layouts.app');
+        return view('livewire.farmers.farmer-ledger', compact('ledger', 'saleItems'))
+            ->layout('layouts.app');
     }
 }
