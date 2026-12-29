@@ -56,7 +56,11 @@
         <a href="{{ route('credits.index', ['tab' => 'payables']) }}" class="block rounded-xl bg-white p-5 shadow-sm border border-amber-200 hover:border-amber-400 transition">
             <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ශේෂය (සැපයුම්කරුවන්)</p>
             <p class="mt-2 text-2xl font-bold text-amber-700">Rs {{ \App\Support\Decimal::format($totalFarmerBalance, 2) }}</p>
-            <p class="text-xs text-slate-400 mt-1">සක්‍රීය සැපයුම්කරුවන් {{ $activeFarmersCount }}</p>
+            @if(\App\Support\Decimal::gt($totalPendingUnweighedSales ?? '0', '0.00', 2))
+                <p class="text-[11px] text-amber-800 font-medium mt-1">නොපියවූ විකුණුම් Rs {{ \App\Support\Decimal::format($totalPendingUnweighedSales, 2) }} (පියවීමට)</p>
+            @else
+                <p class="text-xs text-slate-400 mt-1">සක්‍රීය සැපයුම්කරුවන් {{ $activeFarmersCount }}</p>
+            @endif
         </a>
     </div>
 

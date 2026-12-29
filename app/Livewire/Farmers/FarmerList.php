@@ -187,6 +187,11 @@ class FarmerList extends Component
     public function render()
     {
         $query = Farmer::withCount(['payments', 'suppliedProducts'])
+            ->withSum([
+                'saleItems as pending_sales_sum' => fn ($q) => $q
+                    ->where('settlement_status', 'open')
+                    ->whereHas('sale', fn ($sq) => $sq->where('status', 'completed')),
+            ], 'line_total')
             ->with(['ledgerEntries', 'suppliedProducts:id,name'])
             ->latest();
 

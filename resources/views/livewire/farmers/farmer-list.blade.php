@@ -94,12 +94,22 @@
                 </div>
 
                 <div class="border-t border-slate-100 pt-3">
-                    <div class="flex justify-between items-center text-xs mb-3">
-                        <span class="text-slate-500">ගෙවිය යුතු ශේෂය:</span>
+                    <div class="flex justify-between items-center text-xs mb-1.5">
+                        <span class="text-slate-500">ගෙවිය යුතු ශේෂය (පියවූ):</span>
                         <span class="font-bold text-sm {{ \App\Support\Decimal::gt($farmer->balance, '0.00', 2) ? 'text-rose-600' : 'text-emerald-700' }}">
                             Rs {{ \App\Support\Decimal::format($farmer->balance, 2) }}
                         </span>
                     </div>
+                    @if(\App\Support\Decimal::gt($farmer->pending_sales_amount, '0.00', 2))
+                        <div class="flex justify-between items-center text-xs mb-2.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5">
+                            <span class="text-amber-900 font-medium">නොපියවූ විකුණුම්:</span>
+                            <a href="{{ route('stock.consignments') }}" class="font-bold text-amber-800 hover:underline">
+                                Rs {{ \App\Support\Decimal::format($farmer->pending_sales_amount, 2) }} →
+                            </a>
+                        </div>
+                    @else
+                        <div class="mb-2.5"></div>
+                    @endif
                     <div class="flex gap-2">
                         <a href="{{ route('farmers.show', $farmer->id) }}" class="flex-1 text-center rounded-lg bg-emerald-50 hover:bg-emerald-100 py-2 text-xs font-semibold text-emerald-700 transition">
                             ගිණුම බලන්න

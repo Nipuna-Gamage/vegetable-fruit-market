@@ -220,7 +220,15 @@ class UnweighedConsignmentTest extends TestCase
 
         $this->actingAs($this->admin);
 
-        // Dashboard, ProductList, and Reports show unified unweighed metrics
+        // Dashboard, FarmerList, FarmerLedger, ProductList show pending open unweighed sales before settlement
+        Livewire::test(FarmerList::class)
+            ->assertSee('Kamal')
+            ->assertSee('4,000.00');
+
+        Livewire::test(FarmerLedger::class, ['farmer' => $kamal])
+            ->assertSee('4,000.00')
+            ->assertSee('නොපියවූ විවෘත විකුණුම්');
+
         Livewire::test(Dashboard::class)
             ->assertDontSee('අඩු තොග ඇති Batch')
             ->assertSee('Kamal')

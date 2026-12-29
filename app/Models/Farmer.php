@@ -70,4 +70,18 @@ class Farmer extends Model
 
         return Decimal::sum($payments->pluck('amount'), 2);
     }
+
+    public function getPendingSalesAmountAttribute(): string
+    {
+        if (array_key_exists('pending_sales_sum', $this->attributes)) {
+            return Decimal::money($this->attributes['pending_sales_sum'] ?? '0');
+        }
+
+        $total = $this->saleItems()
+            ->where('settlement_status', 'open')
+            ->whereHas('sale', fn ($q) => $q->where('status', 'completed'))
+            ->sum('line_total');
+
+        return Decimal::money($total);
+    }
 }

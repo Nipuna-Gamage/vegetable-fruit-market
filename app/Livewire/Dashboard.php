@@ -74,6 +74,7 @@ class Dashboard extends Component
 
         $activeFarmersCount = Farmer::where('is_active', true)->count();
         $totalFarmerBalance = Decimal::sum(Farmer::with('ledgerEntries')->get()->map(fn ($f) => Decimal::max('0.00', $f->balance, 2)), 2);
+        $totalPendingUnweighedSales = Decimal::sum($openUnweighedGroups->pluck('gross'), 2);
 
         $creditCustomers = Customer::with('ledgerEntries')->get()
             ->filter(fn ($c) => Decimal::gt($c->balance, '0.00', 2));
@@ -91,6 +92,7 @@ class Dashboard extends Component
             'recentSales' => $recentSales,
             'activeFarmersCount' => $activeFarmersCount,
             'totalFarmerBalance' => $totalFarmerBalance,
+            'totalPendingUnweighedSales' => $totalPendingUnweighedSales,
             'creditCustomersCount' => $creditCustomersCount,
             'totalCustomerReceivable' => $totalCustomerReceivable,
         ])->layout('layouts.app');

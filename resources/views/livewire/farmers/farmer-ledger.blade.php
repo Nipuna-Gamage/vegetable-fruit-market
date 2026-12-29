@@ -35,9 +35,9 @@
     @endif
 
     <!-- Financial Summary Cards -->
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium text-slate-500">මුළු සැපයුම් වටිනාකම (Credit)</p>
+            <p class="text-xs font-medium text-slate-500">පියවූ මුළු වටිනාකම (Credit)</p>
             <p class="mt-2 text-2xl font-bold text-slate-900">Rs {{ \App\Support\Decimal::format($farmer->total_received, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
@@ -45,10 +45,19 @@
             <p class="mt-2 text-2xl font-bold text-emerald-700">Rs {{ \App\Support\Decimal::format($farmer->total_paid, 2) }}</p>
         </div>
         <div class="rounded-xl bg-white p-5 shadow-sm border border-slate-200">
-            <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ශේෂය</p>
+            <p class="text-xs font-medium text-slate-500">ගෙවිය යුතු ශේෂය (පියවූ)</p>
             <p class="mt-2 text-2xl font-bold {{ \App\Support\Decimal::gt($farmer->balance, '0.00', 2) ? 'text-rose-600' : 'text-slate-900' }}">
                 Rs {{ \App\Support\Decimal::format($farmer->balance, 2) }}
             </p>
+        </div>
+        <div class="rounded-xl bg-amber-50/60 p-5 shadow-sm border border-amber-200">
+            <p class="text-xs font-medium text-amber-900">නොපියවූ විවෘත විකුණුම්</p>
+            <p class="mt-2 text-2xl font-bold text-amber-800">Rs {{ \App\Support\Decimal::format($farmer->pending_sales_amount, 2) }}</p>
+            @if(\App\Support\Decimal::gt($farmer->pending_sales_amount, '0.00', 2))
+                <a href="{{ route('stock.consignments') }}" class="inline-block mt-1 text-xs font-semibold text-amber-800 hover:underline">
+                    කොමිස් ගණනය කර පියවන්න →
+                </a>
+            @endif
         </div>
     </div>
 
